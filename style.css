@@ -10,6 +10,7 @@
   --vino-bright: #AB1628;
   --emerald: #16a34a;
   --emerald-dark: #15803d;
+  --amber: #f59e0b;
   --text-main: #ffffff;
   --text-muted: #a1a1aa;
 }
@@ -24,7 +25,7 @@ html, body {
   padding: 0;
   font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-main);
-  background-image: radial-gradient(circle at top center, rgba(90, 26, 46, 0.25) 0%, #09090b 45%, #000000 100%);
+  background-image: radial-gradient(circle at top center, rgba(90, 26, 46, 0.28) 0%, #09090b 45%, #000000 100%);
   color: var(--text-main);
   overscroll-behavior-y: none;
   padding-bottom: env(safe-area-inset-bottom);
@@ -99,23 +100,60 @@ select option {
   transform: scale(0.97);
 }
 
-video, #photoPreview {
+#kioscoVideo,
+#enrollVideo,
+#evVideo,
+#evPreview {
   transform: scaleX(-1);
 }
 
-#faceGuide > div {
-  animation: pulseGuide 2.2s ease-in-out infinite;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+#kioscoOverlay {
+  transform: scaleX(-1);
 }
 
-@keyframes pulseGuide {
+#faceRing {
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.52);
+  animation: pulseNeutral 2.4s ease-in-out infinite;
+}
+
+#faceRing.ring-match {
+  border-color: var(--emerald) !important;
+  border-style: solid !important;
+  box-shadow: 0 0 28px rgba(22, 163, 74, 0.65), 0 0 0 9999px rgba(0, 0, 0, 0.52);
+  animation: none;
+  transform: scale(1.03);
+}
+
+#faceRing.ring-unknown {
+  border-color: var(--amber) !important;
+  border-style: solid !important;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.5), 0 0 0 9999px rgba(0, 0, 0, 0.52);
+  animation: none;
+}
+
+@keyframes pulseNeutral {
   0%, 100% {
-    border-color: rgba(22, 163, 74, 0.6);
+    border-color: rgba(161, 161, 170, 0.45);
     transform: scale(1);
   }
   50% {
-    border-color: #16a34a;
+    border-color: rgba(171, 22, 40, 0.85);
     transform: scale(1.02);
+  }
+}
+
+#matchCard {
+  animation: slideUpFade 0.25s ease-out;
+}
+
+@keyframes slideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

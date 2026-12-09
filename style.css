@@ -1,15 +1,16 @@
 :root {
+  --bg-black: #000000;
   --bg-main: #09090b;
-  --bg-card: rgba(24, 24, 27, 0.85);
-  --bg-input: #18181b;
+  --bg-card: rgba(24, 24, 27, 0.9);
+  --bg-input: #000000;
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-focus: #AB1628;
+  --border-vino: rgba(171, 22, 40, 0.45);
   --vino-dark: #5a1a2e;
   --vino-mid: #6b1b1b;
   --vino-bright: #AB1628;
   --emerald: #16a34a;
-  --amber: #f59e0b;
-  --text-main: #f4f4f5;
+  --emerald-dark: #15803d;
+  --text-main: #ffffff;
   --text-muted: #a1a1aa;
 }
 
@@ -23,9 +24,14 @@ html, body {
   padding: 0;
   font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-main);
+  background-image: radial-gradient(circle at top center, rgba(90, 26, 46, 0.25) 0%, #09090b 45%, #000000 100%);
   color: var(--text-main);
   overscroll-behavior-y: none;
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+.font-cinzel {
+  font-family: 'Cinzel', serif;
 }
 
 ::-webkit-scrollbar {
@@ -33,20 +39,20 @@ html, body {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--bg-main);
+  background: var(--bg-black);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: var(--vino-dark);
   border-radius: 999px;
 }
 
 .glass-card {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.85);
 }
 
 input, select {
@@ -54,25 +60,42 @@ input, select {
 }
 
 input:focus, select:focus {
-  border-color: var(--border-focus) !important;
-  box-shadow: 0 0 0 3px rgba(171, 22, 40, 0.2);
+  border-color: var(--vino-bright) !important;
+  box-shadow: 0 0 0 3px rgba(171, 22, 40, 0.25);
 }
 
 select option {
-  background-color: #18181b;
-  color: #f4f4f5;
+  background-color: #09090b;
+  color: #ffffff;
 }
 
 .btn-vino {
-  background: linear-gradient(135deg, var(--vino-mid) 0%, var(--vino-bright) 100%);
+  background: linear-gradient(135deg, var(--vino-dark) 0%, var(--vino-mid) 45%, var(--vino-bright) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 20px -6px rgba(171, 22, 40, 0.55);
   transition: transform 0.12s ease, filter 0.2s ease;
 }
 
 .btn-vino:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.1);
 }
 
 .btn-vino:active {
+  transform: scale(0.97);
+}
+
+.btn-emerald {
+  background: linear-gradient(135deg, var(--emerald-dark) 0%, var(--emerald) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 20px -6px rgba(22, 163, 74, 0.45);
+  transition: transform 0.12s ease, filter 0.2s ease;
+}
+
+.btn-emerald:hover {
+  filter: brightness(1.1);
+}
+
+.btn-emerald:active {
   transform: scale(0.97);
 }
 
@@ -82,16 +105,16 @@ video, #photoPreview {
 
 #faceGuide > div {
   animation: pulseGuide 2.2s ease-in-out infinite;
-  box-shadow: 0 0 0 9999px rgba(9, 9, 11, 0.45);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
 }
 
 @keyframes pulseGuide {
   0%, 100% {
-    border-color: rgba(52, 211, 153, 0.55);
+    border-color: rgba(22, 163, 74, 0.6);
     transform: scale(1);
   }
   50% {
-    border-color: rgba(52, 211, 153, 1);
+    border-color: #16a34a;
     transform: scale(1.02);
   }
 }

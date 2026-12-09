@@ -6,32 +6,47 @@
   <title>Control de Asistencia | Group Ravens</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="min-h-screen flex flex-col items-center pb-20">
+<body class="min-h-screen flex flex-col items-center pb-16">
 
-  <div id="modelLoader" class="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-6 text-center">
-    <div class="w-12 h-12 rounded-full border-4 border-zinc-800 border-t-[#AB1628] animate-spin mb-4"></div>
-    <p class="font-cinzel text-sm font-bold tracking-widest text-white uppercase">Iniciando Reconocimiento Facial</p>
-    <p id="loaderStatus" class="text-xs text-zinc-400 mt-1.5">Cargando modelos biométricos...</p>
+  <div id="modelLoader" class="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center p-6 text-center">
+    <div class="w-14 h-14 rounded-full border-4 border-zinc-800 border-t-[#AB1628] animate-spin mb-4"></div>
+    <p class="font-cinzel text-base font-bold tracking-widest text-white uppercase">Preparando Reloj Checador</p>
+    <p id="loaderStatus" class="text-xs text-zinc-400 mt-2">Cargando cámara inteligente...</p>
   </div>
 
-  <header class="w-full max-w-2xl px-4 pt-4 pb-3 sticky top-0 z-30 bg-[#000000]/95 backdrop-blur-md border-b border-[#5a1a2e]/60">
+  <div id="pantallaExito" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center transition-all">
+    <div id="exitoCirculo" class="w-28 h-28 rounded-full bg-white/20 border-4 border-white flex items-center justify-center mb-5 shadow-2xl">
+      <svg class="w-16 h-16 text-white" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+    </div>
+    <p id="exitoTitulo" class="text-3xl font-black text-white uppercase tracking-wide">¡LISTO!</p>
+    <p id="exitoSubtitulo" class="text-lg font-extrabold text-white/95 uppercase mt-1">ENTRADA REGISTRADA</p>
+    <div class="mt-5 bg-black/35 backdrop-blur-md border border-white/25 rounded-2xl px-6 py-4 max-w-xs w-full">
+      <p id="exitoNombre" class="text-xl font-black text-white truncate">Nombre del Guardia</p>
+      <p id="exitoHora" class="text-sm font-bold text-white/90 mt-1">00:00 hrs</p>
+    </div>
+    <p class="text-xs font-semibold text-white/80 mt-6">Ya puedes retirarte a tu servicio</p>
+  </div>
+
+  <header class="w-full max-w-2xl px-4 pt-3.5 pb-3 sticky top-0 z-30 bg-[#000000]/95 backdrop-blur-md border-b border-[#5a1a2e]/60">
     <div class="flex items-center justify-between gap-2">
       <div>
         <p class="text-[10px] uppercase tracking-[0.22em] text-[#AB1628] font-bold">Group Ravens</p>
-        <h1 class="font-cinzel text-base sm:text-lg font-bold text-white tracking-wider">CONTROL DE ASISTENCIA</h1>
+        <h1 class="font-cinzel text-base font-bold text-white tracking-wider">PASE DE LISTA</h1>
       </div>
-      <div id="gpsBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-zinc-900 text-zinc-300 border border-zinc-800 shrink-0">
-        <span id="gpsDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-        <span id="gpsText">Buscando GPS...</span>
+      <div id="gpsBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-zinc-900 text-zinc-300 border border-zinc-800 shrink-0">
+        <span id="gpsDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="gpsText">Ubicando...</span>
       </div>
     </div>
 
     <nav id="mainModeNav" class="grid grid-cols-2 gap-2 mt-3 p-1 bg-zinc-950 rounded-xl border border-zinc-800">
       <button id="navKiosco" onclick="cambiarVistaPrincipal('kiosco')" class="py-2 text-xs font-bold rounded-lg bg-[#AB1628] text-white transition">
-        Modo Kiosco (Escáner)
+        Checador (Guardias)
       </button>
       <button id="navOficina" onclick="cambiarVistaPrincipal('oficina')" class="py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition">
         Panel de Oficina
@@ -39,94 +54,65 @@
     </nav>
   </header>
 
-  <main id="vistaKiosco" class="w-full max-w-md px-4 mt-4 space-y-4">
+  <main id="vistaKiosco" class="w-full max-w-md px-4 mt-3 space-y-3.5">
 
-    <section class="glass-card rounded-2xl p-4 text-center relative overflow-hidden">
+    <section class="glass-card rounded-2xl px-4 py-3 text-center relative overflow-hidden">
       <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#5a1a2e] via-[#AB1628] to-[#16a34a]"></div>
-      <div class="flex items-center justify-between gap-2 mb-2">
+      <div class="flex items-center justify-between gap-2">
         <span id="kioscoSedeBadge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-[#5a1a2e]/40 text-white border border-[#AB1628]/40 truncate">
-          Sede: Sin seleccionar
+          Sede
         </span>
-        <button onclick="obtenerUbicacion()" class="text-[11px] font-semibold text-zinc-400 hover:text-white transition shrink-0">
-          Actualizar GPS
-        </button>
+        <span id="currentTime" class="text-xl font-black text-white tracking-tight">00:00:00</span>
       </div>
-
-      <div id="kioscoSedeSelectorWrap" class="mb-3">
+      <div id="kioscoSedeSelectorWrap" class="mt-2.5">
         <select id="selectSedeKiosco" onchange="cambiarSedeKiosco()" class="w-full bg-black border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"></select>
       </div>
-
-      <p id="currentDate" class="text-[11px] uppercase tracking-widest text-zinc-400 font-medium">Cargando fecha...</p>
-      <div id="currentTime" class="text-4xl font-extrabold text-white tracking-tight my-1">00:00:00</div>
-      <p id="kioscoGeoStatus" class="text-xs font-semibold text-zinc-400 mt-1">Verificando geocerca...</p>
+      <p id="currentDate" class="hidden"></p>
+      <p id="kioscoGeoStatus" class="hidden"></p>
     </section>
 
-    <section class="glass-card rounded-2xl p-4 space-y-3">
-      <div class="flex items-center justify-between">
-        <h2 class="font-cinzel text-xs font-bold uppercase tracking-widest text-white">Escaneo Automático</h2>
-        <span id="scanStateBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-900 text-zinc-400 border border-zinc-800">
-          Inactivo
-        </span>
+    <section class="glass-card rounded-2xl p-3.5 space-y-3">
+      <div id="instruccionBanner" class="py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-center">
+        <p id="scanTitle" class="text-base font-black text-white uppercase tracking-wide">MIRA A LA CÁMARA</p>
+        <p id="scanStatusText" class="text-xs text-zinc-400 font-medium mt-0.5">Pon tu cara dentro del círculo</p>
       </div>
 
-      <div class="relative w-full aspect-[3/4] sm:aspect-[4/3] bg-black rounded-2xl overflow-hidden border border-zinc-800 flex items-center justify-center">
+      <div class="relative w-full aspect-[3/4] sm:aspect-[4/3] bg-black rounded-2xl overflow-hidden border-2 border-zinc-800 flex items-center justify-center">
         <video id="kioscoVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
-        <canvas id="kioscoOverlay" class="absolute inset-0 w-full h-full pointer-events-none hidden"></canvas>
         <canvas id="kioscoCaptureCanvas" class="hidden"></canvas>
 
-        <div id="kioscoPlaceholder" class="text-center p-6">
-          <div class="w-14 h-14 rounded-full bg-zinc-900 border border-[#5a1a2e] flex items-center justify-center mx-auto mb-3">
-            <svg class="w-7 h-7 text-[#AB1628]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+        <div id="kioscoPlaceholder" class="text-center p-6 space-y-3">
+          <div class="w-16 h-16 rounded-full bg-zinc-900 border-2 border-[#AB1628] flex items-center justify-center mx-auto">
+            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
             </svg>
           </div>
-          <p class="text-xs text-zinc-300 font-semibold">Cámara en espera</p>
-          <p class="text-[11px] text-zinc-500 mt-1">Inicia el escáner para pasar lista automáticamente al detectar rostros registrados.</p>
+          <p id="placeholderMsg" class="text-sm font-bold text-white">Prendiendo cámara...</p>
+          <button id="btnIniciarKiosco" onclick="iniciarKiosco()" class="hidden w-full py-3.5 px-5 rounded-xl btn-emerald text-white text-sm font-black uppercase tracking-wide">
+            TOCA AQUÍ PARA PRENDER LA CÁMARA
+          </button>
         </div>
 
         <div id="kioscoFaceGuide" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div id="faceRing" class="w-44 h-56 rounded-full border-2 border-dashed border-zinc-400/70 transition-all duration-300"></div>
+          <div id="faceRing" class="w-48 h-60 rounded-full border-4 border-dashed border-white/70 transition-all duration-200"></div>
         </div>
-
-        <div id="matchCard" class="hidden absolute inset-x-3 bottom-3 p-3.5 rounded-xl bg-black/90 border border-[#16a34a] backdrop-blur-md shadow-2xl">
-          <div class="flex items-center gap-3">
-            <img id="matchPhoto" src="" alt="Evidencia" class="w-12 h-12 rounded-lg object-cover border border-[#16a34a]" />
-            <div class="flex-1 min-w-0">
-              <p id="matchTipo" class="text-[10px] font-extrabold uppercase tracking-wider text-[#16a34a]">ENTRADA REGISTRADA</p>
-              <p id="matchNombre" class="text-sm font-bold text-white truncate">Nombre del Elemento</p>
-              <p id="matchMeta" class="text-[11px] text-zinc-400 truncate">00:00 • En geocerca</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <p id="scanStatusText" class="text-xs text-center text-zinc-400 font-medium">
-        Presiona iniciar para activar el reloj checador facial.
-      </p>
-
-      <div class="flex gap-2">
-        <button id="btnIniciarKiosco" onclick="iniciarKiosco()" class="flex-1 py-3 rounded-xl btn-emerald text-white text-xs font-bold uppercase tracking-wider transition">
-          Iniciar Escáner Automático
-        </button>
-        <button id="btnDetenerKiosco" onclick="detenerKiosco()" class="hidden flex-1 py-3 rounded-xl btn-vino text-white text-xs font-bold uppercase tracking-wider transition">
-          Detener Escáner
-        </button>
       </div>
     </section>
 
-    <section class="flex justify-center">
-      <button onclick="abrirModalEventual()" class="w-full py-3 px-4 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-amber-500/30 text-amber-400 text-xs font-bold flex items-center justify-center gap-2 transition">
-        <span>+ Registrar Personal Eventual / Cubre-turno</span>
+    <section>
+      <button onclick="abrirModalEventual()" class="w-full py-3.5 px-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border-2 border-amber-500/50 text-amber-400 text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-2 transition">
+        <span>¿Eres cubre-turno o eventual? Toca aquí</span>
       </button>
     </section>
 
-    <section class="glass-card rounded-2xl p-4 space-y-3">
+    <section class="glass-card rounded-2xl p-4 space-y-2.5">
       <div class="flex items-center justify-between">
-        <h2 class="font-cinzel text-xs font-bold uppercase tracking-widest text-white">Últimos Pases (Hoy)</h2>
-        <span id="countHoyKiosco" class="text-[11px] text-zinc-400 font-semibold">0 registros</span>
+        <h2 class="font-cinzel text-xs font-bold uppercase tracking-widest text-white">Últimos Pases de Hoy</h2>
+        <span id="countHoyKiosco" class="text-[11px] text-zinc-400 font-semibold">0</span>
       </div>
       <div id="kioscoRecientes" class="space-y-2">
-        <p class="text-xs text-zinc-500 text-center py-3">Sin marcaciones en este turno.</p>
+        <p class="text-xs text-zinc-500 text-center py-2">Aún no hay pases registrados hoy.</p>
       </div>
     </section>
 
@@ -221,7 +207,7 @@
           <span class="text-[11px] text-zinc-400">Enlace directo por servicio</span>
         </div>
         <p class="text-xs text-zinc-400">
-          Copia el enlace de cada punto para abrirlo en la tablet o celular del servicio. El modo kiosco quedará fijado automáticamente a esa sede.
+          Copia el enlace de cada punto para abrirlo en la tablet o celular del servicio. El checador quedará fijado a esa sede y la cámara arrancará sola.
         </p>
         <div id="listaSedesAdmin" class="space-y-2.5"></div>
       </div>
@@ -267,28 +253,28 @@
 
   </main>
 
-  <div id="modalEventual" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card w-full max-w-md rounded-2xl p-5 space-y-3 border border-amber-500/30 max-h-[92vh] overflow-y-auto">
+  <div id="modalEventual" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-5 space-y-3 border border-amber-500/40 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <div>
-          <p class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Sin enrolamiento previo</p>
-          <h3 class="font-cinzel text-sm font-bold text-white uppercase">Registro de Eventual</h3>
+          <p class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Cubre-turno / Eventual</p>
+          <h3 class="font-cinzel text-sm font-bold text-white uppercase">Registra tu Pase</h3>
         </div>
-        <button onclick="cerrarModalEventual()" class="w-8 h-8 rounded-lg bg-zinc-900 text-zinc-400 hover:text-white font-bold">✕</button>
+        <button onclick="cerrarModalEventual()" class="w-9 h-9 rounded-xl bg-zinc-900 text-white font-bold">✕</button>
       </div>
 
       <div class="space-y-2.5">
         <div>
-          <label class="block text-[11px] font-semibold text-zinc-400 uppercase mb-1">Nombre completo del eventual</label>
-          <input id="evNombre" type="text" placeholder="Ej. Luis Martínez" class="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+          <label class="block text-xs font-bold text-zinc-300 mb-1">1. Escribe tu nombre completo</label>
+          <input id="evNombre" type="text" placeholder="Ej. Luis Martínez" class="w-full bg-black border border-zinc-700 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none" />
         </div>
         <div>
-          <label class="block text-[11px] font-semibold text-amber-400 uppercase mb-1">¿A quién cubre / Motivo?</label>
-          <input id="evMotivo" type="text" placeholder="Ej. Cubre incapacidad turno nocturno" class="w-full bg-black border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+          <label class="block text-xs font-bold text-amber-400 mb-1">2. ¿A quién cubres?</label>
+          <input id="evMotivo" type="text" placeholder="Ej. Cubro turno de noche" class="w-full bg-black border border-amber-500/40 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none" />
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <button id="evBtnEntrada" onclick="setTipoEventual('ENTRADA')" class="py-2 rounded-xl text-xs font-bold bg-[#16a34a] text-white">ENTRADA</button>
-          <button id="evBtnSalida" onclick="setTipoEventual('SALIDA')" class="py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800">SALIDA</button>
+          <button id="evBtnEntrada" onclick="setTipoEventual('ENTRADA')" class="py-3 rounded-xl text-xs font-black bg-[#16a34a] text-white">ENTRADA</button>
+          <button id="evBtnSalida" onclick="setTipoEventual('SALIDA')" class="py-3 rounded-xl text-xs font-black bg-zinc-900 text-zinc-400 border border-zinc-800">SALIDA</button>
         </div>
       </div>
 
@@ -296,20 +282,20 @@
         <video id="evVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
         <img id="evPreview" alt="Selfie eventual" class="w-full h-full object-cover hidden" />
         <canvas id="evCanvas" class="hidden"></canvas>
-        <p id="evPlaceholder" class="text-xs text-zinc-500 text-center px-4">Toma una selfie en vivo del cubre-turno</p>
+        <p id="evPlaceholder" class="text-xs text-zinc-400 text-center px-4">3. Tómate una foto de frente</p>
       </div>
 
       <div class="flex gap-2">
-        <button id="btnEvCamara" onclick="iniciarCamaraEventual()" class="flex-1 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold border border-zinc-700">
-          Activar Cámara
+        <button id="btnEvCamara" onclick="iniciarCamaraEventual()" class="flex-1 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold border border-zinc-700">
+          Prender Cámara
         </button>
-        <button id="btnEvCapturar" onclick="capturarFotoEventual()" class="hidden flex-1 py-2.5 rounded-xl btn-emerald text-white text-xs font-bold">
-          Tomar Selfie
+        <button id="btnEvCapturar" onclick="capturarFotoEventual()" class="hidden flex-1 py-3 rounded-xl btn-emerald text-white text-xs font-black">
+          TOMAR FOTO
         </button>
       </div>
 
-      <button onclick="guardarAsistenciaEventual()" class="w-full py-3 rounded-xl btn-vino text-white text-xs font-bold uppercase tracking-wider">
-        Confirmar Registro Eventual
+      <button onclick="guardarAsistenciaEventual()" class="w-full py-3.5 rounded-xl btn-vino text-white text-sm font-black uppercase tracking-wider">
+        LISTO, REGISTRAR
       </button>
     </div>
   </div>

@@ -107,53 +107,70 @@ select option {
   transform: scaleX(-1);
 }
 
-#kioscoOverlay {
-  transform: scaleX(-1);
-}
-
 #faceRing {
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.52);
-  animation: pulseNeutral 2.4s ease-in-out infinite;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  animation: pulseNeutral 2.2s ease-in-out infinite;
 }
 
 #faceRing.ring-match {
   border-color: var(--emerald) !important;
   border-style: solid !important;
-  box-shadow: 0 0 28px rgba(22, 163, 74, 0.65), 0 0 0 9999px rgba(0, 0, 0, 0.52);
+  box-shadow: 0 0 32px rgba(22, 163, 74, 0.75), 0 0 0 9999px rgba(0, 0, 0, 0.55);
   animation: none;
-  transform: scale(1.03);
+  transform: scale(1.04);
 }
 
 #faceRing.ring-unknown {
   border-color: var(--amber) !important;
   border-style: solid !important;
-  box-shadow: 0 0 24px rgba(245, 158, 11, 0.5), 0 0 0 9999px rgba(0, 0, 0, 0.52);
+  box-shadow: 0 0 26px rgba(245, 158, 11, 0.6), 0 0 0 9999px rgba(0, 0, 0, 0.55);
   animation: none;
 }
 
 @keyframes pulseNeutral {
   0%, 100% {
-    border-color: rgba(161, 161, 170, 0.45);
+    border-color: rgba(255, 255, 255, 0.5);
     transform: scale(1);
   }
   50% {
-    border-color: rgba(171, 22, 40, 0.85);
+    border-color: rgba(171, 22, 40, 0.9);
     transform: scale(1.02);
   }
 }
 
-#matchCard {
-  animation: slideUpFade 0.25s ease-out;
+#pantallaExito {
+  animation: popIn 0.22s ease-out;
 }
 
-@keyframes slideUpFade {
+#pantallaExito.exito-entrada {
+  background: linear-gradient(160deg, #15803d 0%, #16a34a 60%, #14532d 100%);
+}
+
+#pantallaExito.exito-salida {
+  background: linear-gradient(160deg, #5a1a2e 0%, #AB1628 60%, #450a0a 100%);
+}
+
+#exitoCirculo {
+  animation: bounceCheck 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes popIn {
   from {
     opacity: 0;
-    transform: translateY(12px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+  }
+}
+
+@keyframes bounceCheck {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
   }
 }
 

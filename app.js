@@ -28,10 +28,12 @@ let dentroDeGeocerca = false;
 let distanciaActualMetros = null;
 let sedeKioscoActual = SEDES[0].id;
 let modoKioscoBloqueado = false;
+let vistaActual = "kiosco";
 
 let kioscoStream = null;
 let kioscoInterval = null;
 let procesandoFrame = false;
+let pausadoPorExito = false;
 let ultimoFichajePorEmpleado = {};
 
 let enrollStream = null;
@@ -52,6 +54,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderizarSedesAdmin();
   renderizarBitacoras();
   await cargarModelosFaciales();
+  if (vistaActual === "kiosco") {
+    iniciarKiosco();
+  }
 });
 
 function verificarParametroURL() {
@@ -69,17 +74,17 @@ async function cargarModelosFaciales() {
   const loader = document.getElementById("modelLoader");
   const status = document.getElementById("loaderStatus");
   try {
-    status.textContent = "Cargando detector facial...";
-    await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-    status.textContent = "Cargando puntos biométricos...";
-    await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-    status.textContent = "Cargando motor de reconocimiento...";
-    await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+    status.textContent = "Cargando cámara inteligente...";
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+    ]);
     modelosCargados = true;
     reconstruirFaceMatcher();
     loader.classList.add("hidden");
   } catch {
-    status.textContent = "Error al cargar modelos. Verifica tu conexión e intenta recargar.";
+    status.textContent = "Sin conexión. Recarga la página para intentar de nuevo.";
   }
 }
 
@@ -114,6 +119,7 @@ function reconstruirFaceMatcher() {
 
 function cambiarVistaPrincipal(vista) {
   if (modoKioscoBloqueado) return;
+  vistaActual = vista;
   const vKiosco = document.getElementById("vistaKiosco");
   const vOficina = document.getElementById("vistaOficina");
   const nKiosco = document.getElementById("navKiosco");
@@ -126,6 +132,7 @@ function cambiarVistaPrincipal(vista) {
     nKiosco.className = "py-2 text-xs font-bold rounded-lg bg-[#AB1628] text-white transition";
     nOficina.className = "py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition";
     evaluarGeocerca();
+    iniciarKiosco();
   } else {
     detenerKiosco();
     vKiosco.classList.add("hidden");
@@ -180,7 +187,7 @@ function cambiarSedeKiosco() {
 
 function actualizarBadgeSedeKiosco() {
   const sede = SEDES.find(s => s.id === sedeKioscoActual) || SEDES[0];
-  document.getElementById("kioscoSedeBadge").textContent = `Sede: ${sede.nombre}`;
+  document.getElementById("kioscoSedeBadge").textContent = sede.nombre;
 }
 
 function actualizarReloj() {
@@ -204,13 +211,13 @@ function obtenerUbicacion() {
   const gpsDot = document.getElementById("gpsDot");
 
   if (!navigator.geolocation) {
-    gpsText.textContent = "Sin GPS";
-    gpsDot.className = "w-2 h-2 rounded-full bg-red-500";
+    gpsText.textContent = "Sin ubicación";
+    gpsDot.className = "w-2.5 h-2.5 rounded-full bg-red-500";
     return;
   }
 
   gpsText.textContent = "Ubicando...";
-  gpsDot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+  gpsDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse";
 
   navigator.geolocation.getCurrentPosition(
     (pos) => {
@@ -219,14 +226,13 @@ function obtenerUbicacion() {
         lng: pos.coords.longitude,
         precision: Math.round(pos.coords.accuracy)
       };
-      gpsText.textContent = `GPS ±${ubicacionActual.precision}m`;
-      gpsDot.className = "w-2 h-2 rounded-full bg-[#16a34a]";
+      gpsText.textContent = "Ubicación lista";
+      gpsDot.className = "w-2.5 h-2.5 rounded-full bg-[#16a34a]";
       evaluarGeocerca();
     },
     () => {
-      gpsText.textContent = "GPS bloqueado";
-      gpsDot.className = "w-2 h-2 rounded-full bg-red-500";
-      document.getElementById("kioscoGeoStatus").innerHTML = `<span class="text-red-400">Activa los permisos de ubicación</span>`;
+      gpsText.textContent = "Activa el GPS";
+      gpsDot.className = "w-2.5 h-2.5 rounded-full bg-red-500";
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
   );
@@ -244,17 +250,11 @@ function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
 
 function evaluarGeocerca() {
   const sede = SEDES.find(s => s.id === sedeKioscoActual);
-  const statusEl = document.getElementById("kioscoGeoStatus");
-
-  if (!ubicacionActual) {
-    statusEl.textContent = "Esperando señal GPS...";
-    return;
-  }
+  if (!ubicacionActual) return;
 
   if (!sede || !sede.lat) {
     dentroDeGeocerca = true;
     distanciaActualMetros = 0;
-    statusEl.innerHTML = `<span class="text-[#16a34a]">Ubicación libre activa</span>`;
     return;
   }
 
@@ -264,29 +264,17 @@ function evaluarGeocerca() {
     sede.lat,
     sede.lng
   );
-
-  if (distanciaActualMetros <= sede.radioMetros) {
-    dentroDeGeocerca = true;
-    statusEl.innerHTML = `<span class="text-[#16a34a]">✓ Dentro de geocerca (${distanciaActualMetros} m)</span>`;
-  } else {
-    dentroDeGeocerca = false;
-    statusEl.innerHTML = `<span class="text-amber-400">⚠ Fuera de rango (${distanciaActualMetros} m / máx ${sede.radioMetros} m)</span>`;
-  }
+  dentroDeGeocerca = distanciaActualMetros <= sede.radioMetros;
 }
 
 async function iniciarKiosco() {
-  if (!modelosCargados) {
-    mostrarToast("Espera a que terminen de cargar los modelos faciales.", "error");
-    return;
-  }
-
-  const empleados = obtenerEmpleados();
-  if (empleados.length === 0) {
-    mostrarToast("Primero enrola al menos un elemento en el Panel de Oficina.", "error");
-    return;
-  }
+  if (!modelosCargados) return;
 
   reconstruirFaceMatcher();
+  const placeholderMsg = document.getElementById("placeholderMsg");
+  const btnIniciar = document.getElementById("btnIniciarKiosco");
+  const scanTitle = document.getElementById("scanTitle");
+  const scanStatusText = document.getElementById("scanStatusText");
 
   try {
     detenerKiosco();
@@ -301,17 +289,22 @@ async function iniciarKiosco() {
 
     document.getElementById("kioscoPlaceholder").classList.add("hidden");
     document.getElementById("kioscoFaceGuide").classList.remove("hidden");
-    document.getElementById("btnIniciarKiosco").classList.add("hidden");
-    document.getElementById("btnDetenerKiosco").classList.remove("hidden");
+    btnIniciar.classList.add("hidden");
 
-    const badge = document.getElementById("scanStateBadge");
-    badge.textContent = "Escaneando...";
-    badge.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#16a34a]/20 text-[#16a34a] border border-[#16a34a]/40";
-    document.getElementById("scanStatusText").textContent = "Coloca el rostro dentro del óvalo para fichar en automático.";
+    if (obtenerEmpleados().length === 0) {
+      scanTitle.textContent = "SIN PERSONAL REGISTRADO";
+      scanStatusText.textContent = "Registra primero a los guardias en Panel de Oficina";
+    } else {
+      scanTitle.textContent = "MIRA A LA CÁMARA";
+      scanStatusText.textContent = "Pon tu cara dentro del círculo";
+    }
 
-    kioscoInterval = setInterval(escanearRostroKiosco, 900);
+    kioscoInterval = setInterval(escanearRostroKiosco, 850);
   } catch {
-    mostrarToast("No se pudo abrir la cámara. Verifica permisos HTTPS.", "error");
+    placeholderMsg.textContent = "Permite el uso de la cámara para checar";
+    btnIniciar.classList.remove("hidden");
+    scanTitle.textContent = "CÁMARA APAGADA";
+    scanStatusText.textContent = "Toca el botón verde para prenderla";
   }
 }
 
@@ -326,28 +319,24 @@ function detenerKiosco() {
   }
   procesandoFrame = false;
 
-  document.getElementById("kioscoVideo").classList.add("hidden");
-  document.getElementById("kioscoFaceGuide").classList.add("hidden");
-  document.getElementById("kioscoPlaceholder").classList.remove("hidden");
-  document.getElementById("btnDetenerKiosco").classList.add("hidden");
-  document.getElementById("btnIniciarKiosco").classList.remove("hidden");
-
+  const video = document.getElementById("kioscoVideo");
+  if (video) video.classList.add("hidden");
+  const guide = document.getElementById("kioscoFaceGuide");
+  if (guide) guide.classList.add("hidden");
+  const placeholder = document.getElementById("kioscoPlaceholder");
+  if (placeholder) placeholder.classList.remove("hidden");
   const ring = document.getElementById("faceRing");
-  ring.classList.remove("ring-match", "ring-unknown");
-
-  const badge = document.getElementById("scanStateBadge");
-  badge.textContent = "Inactivo";
-  badge.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-900 text-zinc-400 border border-zinc-800";
-  document.getElementById("scanStatusText").textContent = "Presiona iniciar para activar el reloj checador facial.";
+  if (ring) ring.classList.remove("ring-match", "ring-unknown");
 }
 
 async function escanearRostroKiosco() {
-  if (procesandoFrame || !kioscoStream || !faceMatcher) return;
+  if (procesandoFrame || pausadoPorExito || !kioscoStream || !faceMatcher) return;
   const video = document.getElementById("kioscoVideo");
   if (video.readyState !== 4) return;
 
   procesandoFrame = true;
   const ring = document.getElementById("faceRing");
+  const scanTitle = document.getElementById("scanTitle");
   const statusText = document.getElementById("scanStatusText");
 
   try {
@@ -358,7 +347,8 @@ async function escanearRostroKiosco() {
 
     if (!detection) {
       ring.classList.remove("ring-match", "ring-unknown");
-      statusText.textContent = "Esperando rostro frente a la cámara...";
+      scanTitle.textContent = "MIRA A LA CÁMARA";
+      statusText.textContent = "Pon tu cara dentro del círculo";
       procesandoFrame = false;
       return;
     }
@@ -368,7 +358,8 @@ async function escanearRostroKiosco() {
     if (bestMatch.label === "unknown") {
       ring.classList.remove("ring-match");
       ring.classList.add("ring-unknown");
-      statusText.textContent = "Rostro no reconocido. Si eres cubre-turno usa el botón de Eventual.";
+      scanTitle.textContent = "NO TE RECONOCÍ";
+      statusText.textContent = "Acércate un poco más o usa el botón de Eventual";
       procesandoFrame = false;
       return;
     }
@@ -384,8 +375,8 @@ async function escanearRostroKiosco() {
 
     if (ahoraMs - ultimoMs < COOLDOWN_MS) {
       ring.classList.add("ring-match");
-      const restantes = Math.ceil((COOLDOWN_MS - (ahoraMs - ultimoMs)) / 60000);
-      statusText.textContent = `${empleado.nombre} ya registró hace un momento (espera ${restantes} min).`;
+      scanTitle.textContent = `YA CHECASTE, ${empleado.nombre.split(" ")[0].toUpperCase()}`;
+      statusText.textContent = "Tu pase ya quedó guardado hace un momento";
       procesandoFrame = false;
       return;
     }
@@ -407,13 +398,53 @@ async function escanearRostroKiosco() {
       foto: fotoEvidencia
     });
 
-    mostrarTarjetaMatch(empleado.nombre, tipo, fotoEvidencia);
-    statusText.textContent = `✓ ${tipo} registrada automáticamente para ${empleado.nombre}`;
+    mostrarPantallaExito(empleado.nombre, tipo);
   } catch {
-    statusText.textContent = "Ajusta la iluminación y mira de frente.";
+    scanTitle.textContent = "MIRA A LA CÁMARA";
+    statusText.textContent = "Mantente quieto un segundo";
   }
 
   procesandoFrame = false;
+}
+
+function reproducirBip() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1320, ctx.currentTime + 0.1);
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch {}
+}
+
+function mostrarPantallaExito(nombre, tipo) {
+  pausadoPorExito = true;
+  reproducirBip();
+
+  const pantalla = document.getElementById("pantallaExito");
+  const subtitulo = document.getElementById("exitoSubtitulo");
+  const nombreEl = document.getElementById("exitoNombre");
+  const horaEl = document.getElementById("exitoHora");
+
+  pantalla.classList.remove("hidden", "exito-entrada", "exito-salida");
+  pantalla.classList.add(tipo === "ENTRADA" ? "exito-entrada" : "exito-salida");
+
+  subtitulo.textContent = tipo === "ENTRADA" ? "ENTRADA REGISTRADA" : "SALIDA REGISTRADA";
+  nombreEl.textContent = nombre;
+  horaEl.textContent = `${new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false })} hrs`;
+
+  setTimeout(() => {
+    pantalla.classList.add("hidden");
+    pausadoPorExito = false;
+  }, 3500);
 }
 
 function determinarSiguienteTipo(empleadoId) {
@@ -445,26 +476,6 @@ function capturarEvidenciaDesdeVideo(videoEl, canvasId) {
   return canvas.toDataURL("image/jpeg", 0.7);
 }
 
-function mostrarTarjetaMatch(nombre, tipo, foto) {
-  const card = document.getElementById("matchCard");
-  document.getElementById("matchPhoto").src = foto;
-  const tipoEl = document.getElementById("matchTipo");
-  tipoEl.textContent = `${tipo} REGISTRADA`;
-  tipoEl.className = tipo === "ENTRADA"
-    ? "text-[10px] font-extrabold uppercase tracking-wider text-[#16a34a]"
-    : "text-[10px] font-extrabold uppercase tracking-wider text-[#AB1628]";
-
-  document.getElementById("matchNombre").textContent = nombre;
-  const hora = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
-  const geoTxt = dentroDeGeocerca ? "En geocerca" : `Fuera de rango (${distanciaActualMetros || 0}m)`;
-  document.getElementById("matchMeta").textContent = `${hora} • ${geoTxt}`;
-
-  card.classList.remove("hidden");
-  setTimeout(() => {
-    card.classList.add("hidden");
-  }, 4500);
-}
-
 function registrarMovimiento({ empleadoId, nombre, puesto, modo, motivo, tipo, foto }) {
   const sede = SEDES.find(s => s.id === sedeKioscoActual) || SEDES[0];
   const ahora = new Date();
@@ -492,7 +503,6 @@ function registrarMovimiento({ empleadoId, nombre, puesto, modo, motivo, tipo, f
   historial.unshift(registro);
   guardarHistorialStorage(historial);
   renderizarBitacoras();
-  mostrarToast(`${tipo}: ${nombre}`, "ok");
 }
 
 async function iniciarCamaraEnrolamiento() {
@@ -583,7 +593,7 @@ async function analizarImagenEnrolamiento(imgElement, dataUrl) {
     enrollPhotoBase64 = dataUrl;
     status.textContent = "Rostro listo ✓ (128 pts)";
     status.className = "text-[11px] font-semibold text-[#16a34a]";
-    mostrarToast("Vector biométrico generado correctamente.", "ok");
+    mostrarToast("Rostro procesado correctamente.", "ok");
   } catch {
     status.textContent = "Error al analizar";
     status.className = "text-[11px] font-semibold text-red-400";
@@ -602,7 +612,7 @@ function guardarEmpleado() {
     return;
   }
   if (!enrollDescriptor || !enrollPhotoBase64) {
-    mostrarToast("Primero captura o sube una foto válida para generar el rostro.", "error");
+    mostrarToast("Primero captura o sube una foto válida.", "error");
     return;
   }
 
@@ -641,7 +651,7 @@ function guardarEmpleado() {
   enrollDescriptor = null;
   enrollPhotoBase64 = null;
 
-  mostrarToast(`${nombre} enrolado en plantilla.`, "ok");
+  mostrarToast(`${nombre} guardado en plantilla.`, "ok");
 }
 
 function eliminarEmpleado(id) {
@@ -649,7 +659,7 @@ function eliminarEmpleado(id) {
   guardarEmpleadosStorage(empleados);
   reconstruirFaceMatcher();
   renderizarEmpleados();
-  mostrarToast("Elemento eliminado de la plantilla.", "ok");
+  mostrarToast("Elemento dado de baja.", "ok");
 }
 
 function renderizarEmpleados() {
@@ -724,6 +734,7 @@ function abrirModalEventual() {
 function cerrarModalEventual() {
   detenerCamaraEventual();
   document.getElementById("modalEventual").classList.add("hidden");
+  if (vistaActual === "kiosco") iniciarKiosco();
 }
 
 function setTipoEventual(tipo) {
@@ -731,11 +742,11 @@ function setTipoEventual(tipo) {
   const bIn = document.getElementById("evBtnEntrada");
   const bOut = document.getElementById("evBtnSalida");
   if (tipo === "ENTRADA") {
-    bIn.className = "py-2 rounded-xl text-xs font-bold bg-[#16a34a] text-white";
-    bOut.className = "py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800";
+    bIn.className = "py-3 rounded-xl text-xs font-black bg-[#16a34a] text-white";
+    bOut.className = "py-3 rounded-xl text-xs font-black bg-zinc-900 text-zinc-400 border border-zinc-800";
   } else {
-    bOut.className = "py-2 rounded-xl text-xs font-bold bg-[#AB1628] text-white";
-    bIn.className = "py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800";
+    bOut.className = "py-3 rounded-xl text-xs font-black bg-[#AB1628] text-white";
+    bIn.className = "py-3 rounded-xl text-xs font-black bg-zinc-900 text-zinc-400 border border-zinc-800";
   }
 }
 
@@ -754,7 +765,7 @@ async function iniciarCamaraEventual() {
     document.getElementById("btnEvCamara").classList.add("hidden");
     document.getElementById("btnEvCapturar").classList.remove("hidden");
   } catch {
-    mostrarToast("No se pudo abrir la cámara.", "error");
+    mostrarToast("No se pudo prender la cámara.", "error");
   }
 }
 
@@ -782,11 +793,11 @@ function guardarAsistenciaEventual() {
   const motivo = document.getElementById("evMotivo").value.trim() || "Cubre-turno";
 
   if (!nombre) {
-    mostrarToast("Escribe el nombre del elemento eventual.", "error");
+    mostrarToast("Escribe tu nombre completo.", "error");
     return;
   }
   if (!evPhotoBase64) {
-    mostrarToast("Toma la selfie de evidencia del eventual.", "error");
+    mostrarToast("Tómate primero la foto.", "error");
     return;
   }
 
@@ -801,6 +812,7 @@ function guardarAsistenciaEventual() {
   });
 
   cerrarModalEventual();
+  mostrarPantallaExito(nombre, evTipoActual);
 }
 
 function renderizarBitacoras() {
@@ -808,13 +820,13 @@ function renderizarBitacoras() {
   const hoy = new Date().toLocaleDateString("es-MX");
   const deHoy = historial.filter(r => r.fecha === hoy);
 
-  document.getElementById("countHoyKiosco").textContent = `${deHoy.length} registros`;
+  document.getElementById("countHoyKiosco").textContent = `${deHoy.length}`;
   const kioscoCont = document.getElementById("kioscoRecientes");
 
   if (deHoy.length === 0) {
-    kioscoCont.innerHTML = `<p class="text-xs text-zinc-500 text-center py-3">Sin marcaciones en este turno.</p>`;
+    kioscoCont.innerHTML = `<p class="text-xs text-zinc-500 text-center py-2">Aún no hay pases registrados hoy.</p>`;
   } else {
-    kioscoCont.innerHTML = deHoy.slice(0, 6).map(item => generarCardRegistro(item)).join("");
+    kioscoCont.innerHTML = deHoy.slice(0, 5).map(item => generarCardRegistro(item)).join("");
   }
 
   document.getElementById("statTotal").textContent = historial.length;
@@ -845,7 +857,7 @@ function generarCardRegistro(item) {
         <div class="flex items-center gap-2 mt-0.5 flex-wrap">
           ${item.modo === 'eventual' ? `<span class="text-[10px] text-amber-400 font-semibold">Eventual: ${item.motivo}</span>` : `<span class="text-[10px] text-zinc-500">${item.empleadoId}</span>`}
           <span class="text-[10px] ${item.enGeocerca ? 'text-[#16a34a]' : 'text-amber-400'}">
-            ${item.enGeocerca ? '✓ En geocerca' : `⚠ A ${item.distancia || 0}m`}
+            ${item.enGeocerca ? '✓ En sede' : `⚠ A ${item.distancia || 0}m`}
           </span>
         </div>
       </div>

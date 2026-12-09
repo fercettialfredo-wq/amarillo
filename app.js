@@ -39,6 +39,7 @@ let ultimoFichajePorEmpleado = {};
 let enrollStream = null;
 let enrollDescriptor = null;
 let enrollPhotoBase64 = null;
+let guardandoEmpleado = false;
 
 let evStream = null;
 let evPhotoBase64 = null;
@@ -104,6 +105,10 @@ function guardarHistorialStorage(lista) {
   localStorage.setItem("ravens_asistencia_logs", JSON.stringify(lista));
 }
 
+function obtenerClaveEmpleado(emp) {
+  return emp.nss || emp.id;
+}
+
 function reconstruirFaceMatcher() {
   const empleados = obtenerEmpleados();
   if (!modelosCargados || empleados.length === 0) {
@@ -112,7 +117,7 @@ function reconstruirFaceMatcher() {
   }
   const labeledDescriptors = empleados.map(emp => {
     const float32 = new Float32Array(emp.descriptor);
-    return new faceapi.LabeledFaceDescriptors(emp.id, [float32]);
+    return new faceapi.LabeledFaceDescriptors(obtenerClaveEmpleado(emp), [float32]);
   });
   faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.52);
 }
@@ -364,14 +369,15 @@ async function escanearRostroKiosco() {
       return;
     }
 
-    const empleado = obtenerEmpleados().find(e => e.id === bestMatch.label);
+    const empleado = obtenerEmpleados().find(e => obtenerClaveEmpleado(e) === bestMatch.label);
     if (!empleado) {
       procesandoFrame = false;
       return;
     }
 
+    const empKey = obtenerClaveEmpleado(empleado);
     const ahoraMs = Date.now();
-    const ultimoMs = ultimoFichajePorEmpleado[empleado.id] || 0;
+    const ultimoMs = ultimoFichajePorEmpleado[empKey] || 0;
 
     if (ahoraMs - ultimoMs < COOLDOWN_MS) {
       ring.classList.add("ring-match");
@@ -384,12 +390,12 @@ async function escanearRostroKiosco() {
     ring.classList.remove("ring-unknown");
     ring.classList.add("ring-match");
 
-    ultimoFichajePorEmpleado[empleado.id] = ahoraMs;
+    ultimoFichajePorEmpleado[empKey] = ahoraMs;
     const fotoEvidencia = capturarEvidenciaDesdeVideo(video, "kioscoCaptureCanvas");
-    const tipo = determinarSiguienteTipo(empleado.id);
+    const tipo = determinarSiguienteTipo(empKey);
 
     registrarMovimiento({
-      empleadoId: empleado.id,
+      nss: empKey,
       nombre: empleado.nombre,
       puesto: empleado.puesto,
       modo: "plantilla",
@@ -447,10 +453,10 @@ function mostrarPantallaExito(nombre, tipo) {
   }, 3500);
 }
 
-function determinarSiguienteTipo(empleadoId) {
+function determinarSiguienteTipo(nss) {
   const hoy = new Date().toLocaleDateString("es-MX");
   const historial = obtenerHistorial();
-  const ultimoHoy = historial.find(r => r.empleadoId === empleadoId && r.fecha === hoy);
+  const ultimoHoy = historial.find(r => (r.nss || r.empleadoId) === nss && r.fecha === hoy);
   if (!ultimoHoy) return "ENTRADA";
   return ultimoHoy.tipo === "ENTRADA" ? "SALIDA" : "ENTRADA";
 }
@@ -476,13 +482,13 @@ function capturarEvidenciaDesdeVideo(videoEl, canvasId) {
   return canvas.toDataURL("image/jpeg", 0.7);
 }
 
-function registrarMovimiento({ empleadoId, nombre, puesto, modo, motivo, tipo, foto }) {
+function registrarMovimiento({ nss, nombre, puesto, modo, motivo, tipo, foto }) {
   const sede = SEDES.find(s => s.id === sedeKioscoActual) || SEDES[0];
   const ahora = new Date();
 
   const registro = {
     id: Date.now(),
-    empleadoId,
+    nss,
     nombre,
     puesto: puesto || (modo === "eventual" ? "Eventual" : "Guardia"),
     modo,
@@ -508,6 +514,13 @@ function registrarMovimiento({ empleadoId, nombre, puesto, modo, motivo, tipo, f
 async function iniciarCamaraEnrolamiento() {
   try {
     detenerCamaraEnrolamiento();
+    enrollDescriptor = null;
+    enrollPhotoBase64 = null;
+
+    const status = document.getElementById("enrollFaceStatus");
+    status.textContent = "Cámara activa";
+    status.className = "text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-900 text-amber-400 border border-zinc-800";
+
     enrollStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
       audio: false
@@ -519,9 +532,14 @@ async function iniciarCamaraEnrolamiento() {
 
     document.getElementById("enrollPreview").classList.add("hidden");
     document.getElementById("enrollPlaceholder").classList.add("hidden");
+    document.getElementById("enrollFaceGuide").classList.remove("hidden");
+    document.getElementById("enrollFaceRing").classList.remove("ring-match", "ring-unknown");
+
+    document.getElementById("btnEnrollCam").classList.add("hidden");
+    document.getElementById("btnEnrollRetake").classList.add("hidden");
     document.getElementById("btnEnrollSnap").classList.remove("hidden");
   } catch {
-    mostrarToast("No se pudo abrir la webcam.", "error");
+    mostrarToast("No se pudo abrir la cámara. Verifica permisos.", "error");
   }
 }
 
@@ -532,6 +550,8 @@ function detenerCamaraEnrolamiento() {
   }
   const video = document.getElementById("enrollVideo");
   if (video) video.classList.add("hidden");
+  const guide = document.getElementById("enrollFaceGuide");
+  if (guide) guide.classList.add("hidden");
   const btnSnap = document.getElementById("btnEnrollSnap");
   if (btnSnap) btnSnap.classList.add("hidden");
 }
@@ -540,6 +560,9 @@ async function capturarRostroEnrolamiento() {
   const video = document.getElementById("enrollVideo");
   const canvas = document.getElementById("enrollCanvas");
   const preview = document.getElementById("enrollPreview");
+  const overlay = document.getElementById("enrollLoadingOverlay");
+  const loadingText = document.getElementById("enrollLoadingText");
+  const status = document.getElementById("enrollFaceStatus");
 
   canvas.width = video.videoWidth || 640;
   canvas.height = video.videoHeight || 480;
@@ -550,112 +573,144 @@ async function capturarRostroEnrolamiento() {
   preview.classList.remove("hidden");
   detenerCamaraEnrolamiento();
 
-  await analizarImagenEnrolamiento(preview, dataUrl);
-}
+  loadingText.textContent = "Analizando rostro...";
+  overlay.classList.remove("hidden");
+  status.textContent = "Analizando...";
+  status.className = "text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40";
 
-function procesarFotoSubida(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  detenerCamaraEnrolamiento();
-
-  const reader = new FileReader();
-  reader.onload = () => {
-    const preview = document.getElementById("enrollPreview");
-    preview.src = reader.result;
-    preview.classList.remove("hidden");
-    document.getElementById("enrollPlaceholder").classList.add("hidden");
-    preview.onload = () => analizarImagenEnrolamiento(preview, reader.result);
-  };
-  reader.readAsDataURL(file);
-}
-
-async function analizarImagenEnrolamiento(imgElement, dataUrl) {
-  const status = document.getElementById("enrollFaceStatus");
-  status.textContent = "Analizando rostro...";
-  status.className = "text-[11px] font-semibold text-amber-400";
   enrollDescriptor = null;
   enrollPhotoBase64 = null;
 
   try {
+    await new Promise(resolve => {
+      if (preview.complete) resolve();
+      else preview.onload = resolve;
+    });
+
     const detection = await faceapi
-      .detectSingleFace(imgElement, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
+      .detectSingleFace(preview, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
       .withFaceLandmarks()
       .withFaceDescriptor();
 
+    overlay.classList.add("hidden");
+
     if (!detection) {
-      status.textContent = "No se detectó un rostro claro";
-      status.className = "text-[11px] font-semibold text-red-400";
-      mostrarToast("No se detectó rostro. Usa una foto de frente y con buena luz.", "error");
+      preview.classList.add("hidden");
+      document.getElementById("enrollPlaceholder").classList.remove("hidden");
+      document.getElementById("btnEnrollCam").classList.remove("hidden");
+      document.getElementById("btnEnrollRetake").classList.add("hidden");
+
+      status.textContent = "Sin rostro detectado";
+      status.className = "text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 border border-red-500/40";
+      mostrarToast("No se detectó un rostro claro. Colócalo dentro del óvalo e intenta de nuevo.", "error");
       return;
     }
 
     enrollDescriptor = Array.from(detection.descriptor);
     enrollPhotoBase64 = dataUrl;
-    status.textContent = "Rostro listo ✓ (128 pts)";
-    status.className = "text-[11px] font-semibold text-[#16a34a]";
-    mostrarToast("Rostro procesado correctamente.", "ok");
+
+    document.getElementById("btnEnrollRetake").classList.remove("hidden");
+    status.textContent = "Rostro listo ✓";
+    status.className = "text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#16a34a]/20 text-[#16a34a] border border-[#16a34a]/40";
+    mostrarToast("Rostro capturado. Ahora presiona Guardar y Registrar Elemento.", "ok");
   } catch {
+    overlay.classList.add("hidden");
+    document.getElementById("btnEnrollCam").classList.remove("hidden");
     status.textContent = "Error al analizar";
-    status.className = "text-[11px] font-semibold text-red-400";
+    status.className = "text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 border border-red-500/40";
+    mostrarToast("Error al procesar la imagen. Intenta de nuevo.", "error");
   }
 }
 
 function guardarEmpleado() {
+  if (guardandoEmpleado) return;
+
   const nombre = document.getElementById("enrollNombre").value.trim();
-  const id = document.getElementById("enrollId").value.trim().toUpperCase();
+  const nss = document.getElementById("enrollNss").value.replace(/\s+/g, "").trim();
   const puesto = document.getElementById("enrollPuesto").value.trim() || "Guardia";
   const sedeId = document.getElementById("enrollSede").value;
   const sedeObj = SEDES.find(s => s.id === sedeId);
 
-  if (!nombre || !id) {
-    mostrarToast("Ingresa el nombre completo y el ID de empleado.", "error");
+  if (!nombre) {
+    mostrarToast("Ingresa el nombre completo del elemento.", "error");
+    return;
+  }
+  if (!nss) {
+    mostrarToast("Ingresa el Número de Seguridad Social (NSS).", "error");
     return;
   }
   if (!enrollDescriptor || !enrollPhotoBase64) {
-    mostrarToast("Primero captura o sube una foto válida.", "error");
+    mostrarToast("Primero captura el rostro con la cámara.", "error");
     return;
   }
 
-  const empleados = obtenerEmpleados();
-  const existeIndex = empleados.findIndex(e => e.id === id);
+  guardandoEmpleado = true;
+  const btn = document.getElementById("btnGuardarEmpleado");
+  const spinner = document.getElementById("saveSpinner");
+  const btnText = document.getElementById("saveBtnText");
+  const overlay = document.getElementById("enrollLoadingOverlay");
+  const loadingText = document.getElementById("enrollLoadingText");
 
-  const nuevoEmpleado = {
-    id,
-    nombre,
-    puesto,
-    sedeId,
-    sedeNombre: sedeObj ? sedeObj.nombre : "",
-    foto: enrollPhotoBase64,
-    descriptor: enrollDescriptor,
-    fechaAlta: new Date().toLocaleDateString("es-MX")
-  };
+  btn.disabled = true;
+  btn.classList.add("opacity-75");
+  spinner.classList.remove("hidden");
+  btnText.textContent = "Guardando en plantilla...";
+  loadingText.textContent = "Guardando datos...";
+  overlay.classList.remove("hidden");
 
-  if (existeIndex >= 0) {
-    empleados[existeIndex] = nuevoEmpleado;
-  } else {
-    empleados.unshift(nuevoEmpleado);
-  }
+  setTimeout(() => {
+    const empleados = obtenerEmpleados();
+    const existeIndex = empleados.findIndex(e => obtenerClaveEmpleado(e) === nss);
 
-  guardarEmpleadosStorage(empleados);
-  reconstruirFaceMatcher();
-  renderizarEmpleados();
+    const nuevoEmpleado = {
+      nss,
+      nombre,
+      puesto,
+      sedeId,
+      sedeNombre: sedeObj ? sedeObj.nombre : "",
+      foto: enrollPhotoBase64,
+      descriptor: enrollDescriptor,
+      fechaAlta: new Date().toLocaleDateString("es-MX")
+    };
 
-  document.getElementById("enrollNombre").value = "";
-  document.getElementById("enrollId").value = "";
-  document.getElementById("enrollPuesto").value = "";
-  document.getElementById("enrollFile").value = "";
-  document.getElementById("enrollPreview").classList.add("hidden");
-  document.getElementById("enrollPlaceholder").classList.remove("hidden");
-  document.getElementById("enrollFaceStatus").textContent = "Sin rostro procesado";
-  document.getElementById("enrollFaceStatus").className = "text-[11px] font-semibold text-amber-400";
-  enrollDescriptor = null;
-  enrollPhotoBase64 = null;
+    if (existeIndex >= 0) {
+      empleados[existeIndex] = nuevoEmpleado;
+    } else {
+      empleados.unshift(nuevoEmpleado);
+    }
 
-  mostrarToast(`${nombre} guardado en plantilla.`, "ok");
+    guardarEmpleadosStorage(empleados);
+    reconstruirFaceMatcher();
+    renderizarEmpleados();
+
+    document.getElementById("enrollNombre").value = "";
+    document.getElementById("enrollNss").value = "";
+    document.getElementById("enrollPuesto").value = "";
+    document.getElementById("enrollPreview").classList.add("hidden");
+    document.getElementById("enrollPlaceholder").classList.remove("hidden");
+    document.getElementById("btnEnrollRetake").classList.add("hidden");
+    document.getElementById("btnEnrollCam").classList.remove("hidden");
+
+    const status = document.getElementById("enrollFaceStatus");
+    status.textContent = "Pendiente de captura";
+    status.className = "text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-900 text-amber-400 border border-zinc-800";
+
+    enrollDescriptor = null;
+    enrollPhotoBase64 = null;
+
+    overlay.classList.add("hidden");
+    btn.disabled = false;
+    btn.classList.remove("opacity-75");
+    spinner.classList.add("hidden");
+    btnText.textContent = "Guardar y Registrar Elemento";
+    guardandoEmpleado = false;
+
+    mostrarToast(`✓ ${nombre} registrado en la plantilla.`, "ok");
+  }, 550);
 }
 
-function eliminarEmpleado(id) {
-  const empleados = obtenerEmpleados().filter(e => e.id !== id);
+function eliminarEmpleado(nss) {
+  const empleados = obtenerEmpleados().filter(e => obtenerClaveEmpleado(e) !== nss);
   guardarEmpleadosStorage(empleados);
   reconstruirFaceMatcher();
   renderizarEmpleados();
@@ -672,19 +727,22 @@ function renderizarEmpleados() {
     return;
   }
 
-  contenedor.innerHTML = empleados.map(emp => `
-    <div class="flex items-center gap-3 p-2.5 rounded-xl bg-black/70 border border-zinc-800">
-      <img src="${emp.foto}" class="w-11 h-11 rounded-lg object-cover border border-zinc-700 shrink-0" />
-      <div class="flex-1 min-w-0">
-        <p class="text-xs font-bold text-white truncate">${emp.nombre}</p>
-        <p class="text-[11px] text-zinc-400 truncate">${emp.id} • ${emp.puesto}</p>
-        <p class="text-[10px] text-[#16a34a] truncate">${emp.sedeNombre}</p>
+  contenedor.innerHTML = empleados.map(emp => {
+    const clave = obtenerClaveEmpleado(emp);
+    return `
+      <div class="flex items-center gap-3 p-2.5 rounded-xl bg-black/70 border border-zinc-800">
+        <img src="${emp.foto}" class="w-11 h-11 rounded-lg object-cover border border-zinc-700 shrink-0" />
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-bold text-white truncate">${emp.nombre}</p>
+          <p class="text-[11px] text-zinc-400 truncate">NSS: ${clave} • ${emp.puesto}</p>
+          <p class="text-[10px] text-[#16a34a] truncate">${emp.sedeNombre}</p>
+        </div>
+        <button onclick="eliminarEmpleado('${clave}')" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-red-950 text-[11px] font-bold text-zinc-400 hover:text-red-400 border border-zinc-800 transition">
+          Baja
+        </button>
       </div>
-      <button onclick="eliminarEmpleado('${emp.id}')" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-red-950 text-[11px] font-bold text-zinc-400 hover:text-red-400 border border-zinc-800 transition">
-        Baja
-      </button>
-    </div>
-  `).join("");
+    `;
+  }).join("");
 }
 
 function renderizarSedesAdmin() {
@@ -802,7 +860,7 @@ function guardarAsistenciaEventual() {
   }
 
   registrarMovimiento({
-    empleadoId: `EV-${Date.now().toString().slice(-4)}`,
+    nss: `EV-${Date.now().toString().slice(-4)}`,
     nombre,
     puesto: "Eventual",
     modo: "eventual",
@@ -843,6 +901,7 @@ function renderizarBitacoras() {
 }
 
 function generarCardRegistro(item) {
+  const nssVal = item.nss || item.empleadoId || "";
   return `
     <div class="flex items-center gap-3 p-2.5 rounded-xl bg-black/75 border border-zinc-800">
       <img src="${item.foto}" class="w-12 h-12 rounded-lg object-cover border border-zinc-700 shrink-0" />
@@ -855,7 +914,7 @@ function generarCardRegistro(item) {
         </div>
         <p class="text-[11px] text-zinc-400 truncate">${item.sedeNombre} • ${item.fecha}</p>
         <div class="flex items-center gap-2 mt-0.5 flex-wrap">
-          ${item.modo === 'eventual' ? `<span class="text-[10px] text-amber-400 font-semibold">Eventual: ${item.motivo}</span>` : `<span class="text-[10px] text-zinc-500">${item.empleadoId}</span>`}
+          ${item.modo === 'eventual' ? `<span class="text-[10px] text-amber-400 font-semibold">Eventual: ${item.motivo}</span>` : `<span class="text-[10px] text-zinc-500">NSS: ${nssVal}</span>`}
           <span class="text-[10px] ${item.enGeocerca ? 'text-[#16a34a]' : 'text-amber-400'}">
             ${item.enGeocerca ? '✓ En sede' : `⚠ A ${item.distancia || 0}m`}
           </span>
@@ -872,11 +931,11 @@ function exportarCSV() {
     return;
   }
 
-  const encabezados = ["Fecha", "Hora", "ID", "Nombre", "Tipo", "Modo", "Motivo", "Sede", "Geocerca", "Distancia_m", "Lat", "Lng"];
+  const encabezados = ["Fecha", "Hora", "NSS", "Nombre", "Tipo", "Modo", "Motivo", "Sede", "Geocerca", "Distancia_m", "Lat", "Lng"];
   const filas = historial.map(r => [
     r.fecha,
     r.hora,
-    r.empleadoId,
+    r.nss || r.empleadoId || "",
     `"${r.nombre}"`,
     r.tipo,
     r.modo,

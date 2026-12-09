@@ -89,7 +89,7 @@
             </svg>
           </div>
           <p id="placeholderMsg" class="text-sm font-bold text-white">Prendiendo cámara...</p>
-          <button id="btnIniciarKiosco" onclick="iniciarKiosco()" class="hidden w-full py-3.5 px-5 rounded-xl btn-emerald text-white text-sm font-black uppercase tracking-wide">
+          <button id="btnIniciarKiosco" onclick="iniciarKiosco()" class="hidden w-full py-3.5 px-5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] btn-emerald text-white text-sm font-black uppercase tracking-wide">
             TOCA AQUÍ PARA PRENDER LA CÁMARA
           </button>
         </div>
@@ -120,14 +120,17 @@
 
   <main id="vistaOficina" class="hidden w-full max-w-2xl px-4 mt-4 space-y-4">
 
-    <div class="grid grid-cols-3 gap-2 p-1 bg-zinc-950 rounded-xl border border-zinc-800">
-      <button id="subTabPersonal" onclick="cambiarSubVistaOficina('personal')" class="py-2 text-xs font-bold rounded-lg bg-[#5a1a2e] text-white transition">
+    <div class="grid grid-cols-4 gap-1.5 p-1 bg-zinc-950 rounded-xl border border-zinc-800">
+      <button id="subTabPersonal" onclick="cambiarSubVistaOficina('personal')" class="py-2 text-[11px] sm:text-xs font-bold rounded-lg bg-[#5a1a2e] text-white transition">
         Personal
       </button>
-      <button id="subTabSedes" onclick="cambiarSubVistaOficina('sedes')" class="py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition">
+      <button id="subTabEventuales" onclick="cambiarSubVistaOficina('eventuales')" class="py-2 text-[11px] sm:text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition">
+        Eventuales
+      </button>
+      <button id="subTabSedes" onclick="cambiarSubVistaOficina('sedes')" class="py-2 text-[11px] sm:text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition">
         16 Puntos
       </button>
-      <button id="subTabBitacora" onclick="cambiarSubVistaOficina('bitacora')" class="py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition">
+      <button id="subTabBitacora" onclick="cambiarSubVistaOficina('bitacora')" class="py-2 text-[11px] sm:text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition">
         Bitácora
       </button>
     </div>
@@ -192,19 +195,19 @@
           </div>
 
           <div class="flex gap-2">
-            <button id="btnEnrollCam" onclick="iniciarCamaraEnrolamiento()" class="flex-1 py-3 rounded-xl bg-zinc-900 hover:bg-[#5a1a2e] text-white text-xs font-bold uppercase tracking-wider border border-zinc-700 transition">
+            <button id="btnEnrollCam" onclick="iniciarCamaraEnrolamiento()" class="flex-1 py-3 rounded-xl bg-zinc-800 hover:bg-[#5a1a2e] text-white text-xs font-bold uppercase tracking-wider border border-zinc-600 transition">
               Activar Cámara
             </button>
-            <button id="btnEnrollSnap" onclick="capturarRostroEnrolamiento()" class="hidden flex-1 py-3 rounded-xl btn-emerald text-white text-xs font-black uppercase tracking-wider transition">
+            <button id="btnEnrollSnap" onclick="capturarRostroEnrolamiento()" class="hidden flex-1 py-3 rounded-xl bg-[#16a34a] hover:bg-[#15803d] btn-emerald text-white text-xs font-black uppercase tracking-wider transition">
               Capturar Rostro
             </button>
-            <button id="btnEnrollRetake" onclick="iniciarCamaraEnrolamiento()" class="hidden flex-1 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold uppercase tracking-wider border border-zinc-700 transition">
+            <button id="btnEnrollRetake" onclick="iniciarCamaraEnrolamiento()" class="hidden flex-1 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold uppercase tracking-wider border border-zinc-600 transition">
               Tomar Otra Vez
             </button>
           </div>
         </div>
 
-        <button id="btnGuardarEmpleado" onclick="guardarEmpleado()" class="w-full py-3.5 rounded-xl btn-vino text-white text-sm font-black uppercase tracking-wider transition flex items-center justify-center gap-2">
+        <button id="btnGuardarEmpleado" onclick="guardarEmpleado()" class="w-full py-3.5 rounded-xl bg-[#AB1628] hover:bg-[#8c1220] btn-vino text-white text-sm font-black uppercase tracking-wider border border-red-400/30 shadow-lg transition flex items-center justify-center gap-2">
           <span id="saveSpinner" class="hidden w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
           <span id="saveBtnText">Guardar y Registrar Elemento</span>
         </button>
@@ -218,6 +221,66 @@
         <div id="listaEmpleados" class="space-y-2">
           <p class="text-xs text-zinc-500 text-center py-4">Aún no hay personal enrolado. Da de alta el primero arriba.</p>
         </div>
+      </div>
+    </section>
+
+    <section id="adminEventuales" class="hidden space-y-4">
+      <div class="glass-card rounded-2xl p-4 space-y-4 border border-amber-500/30">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Control desde Oficina</p>
+            <h2 class="font-cinzel text-xs font-bold uppercase tracking-widest text-white mt-0.5">Registro de Eventual / Cubre-turno</h2>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Nombre completo del eventual</label>
+            <input id="ofEvNombre" type="text" placeholder="Ej. Luis Martínez" class="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-amber-400 uppercase tracking-wider mb-1">¿A quién cubre / Motivo?</label>
+            <input id="ofEvMotivo" type="text" placeholder="Ej. Cubre falta turno nocturno" class="w-full bg-black border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Punto de Servicio</label>
+            <select id="ofEvSede" class="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Tipo de Pase</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="ofEvBtnEntrada" onclick="setTipoOfEv('ENTRADA')" class="py-2.5 rounded-xl text-xs font-black bg-[#16a34a] text-white">ENTRADA</button>
+              <button id="ofEvBtnSalida" onclick="setTipoOfEv('SALIDA')" class="py-2.5 rounded-xl text-xs font-black bg-zinc-900 text-zinc-400 border border-zinc-800">SALIDA</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-black/80 border border-zinc-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-bold text-zinc-300">Foto de evidencia (Opcional en oficina)</p>
+            <span id="ofEvFotoStatus" class="text-[11px] text-zinc-500 font-semibold">Sin foto</span>
+          </div>
+
+          <div class="relative w-full max-w-xs mx-auto aspect-[4/3] bg-zinc-950 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center">
+            <video id="ofEvVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+            <img id="ofEvPreview" alt="Foto eventual" class="w-full h-full object-cover hidden" />
+            <canvas id="ofEvCanvas" class="hidden"></canvas>
+            <p id="ofEvPlaceholder" class="text-xs text-zinc-500 text-center px-4">Si el eventual está en oficina puedes tomarle foto, o regístralo directo sin foto.</p>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btnOfEvCam" onclick="iniciarCamaraOfEv()" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold border border-zinc-600 transition">
+              Activar Cámara
+            </button>
+            <button id="btnOfEvSnap" onclick="capturarFotoOfEv()" class="hidden flex-1 py-2.5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-black transition">
+              Tomar Foto
+            </button>
+          </div>
+        </div>
+
+        <button onclick="guardarEventualOficina()" class="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-black uppercase tracking-wider shadow-lg transition">
+          Registrar Eventual en Bitácora
+        </button>
       </div>
     </section>
 
@@ -307,15 +370,15 @@
       </div>
 
       <div class="flex gap-2">
-        <button id="btnEvCamara" onclick="iniciarCamaraEventual()" class="flex-1 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold border border-zinc-700">
+        <button id="btnEvCamara" onclick="iniciarCamaraEventual()" class="flex-1 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold border border-zinc-600">
           Prender Cámara
         </button>
-        <button id="btnEvCapturar" onclick="capturarFotoEventual()" class="hidden flex-1 py-3 rounded-xl btn-emerald text-white text-xs font-black">
+        <button id="btnEvCapturar" onclick="capturarFotoEventual()" class="hidden flex-1 py-3 rounded-xl bg-[#16a34a] hover:bg-[#15803d] btn-emerald text-white text-xs font-black">
           TOMAR FOTO
         </button>
       </div>
 
-      <button onclick="guardarAsistenciaEventual()" class="w-full py-3.5 rounded-xl btn-vino text-white text-sm font-black uppercase tracking-wider">
+      <button onclick="guardarAsistenciaEventual()" class="w-full py-3.5 rounded-xl bg-[#AB1628] hover:bg-[#8c1220] btn-vino text-white text-sm font-black uppercase tracking-wider">
         LISTO, REGISTRAR
       </button>
     </div>

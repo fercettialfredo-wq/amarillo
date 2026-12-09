@@ -1,1 +1,500 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Control de Asistencia | Reloj Checador</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass-card {
+      background: rgba(24, 24, 27, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+    }
+    .btn-vino {
+      background: linear-gradient(135deg, #6b1b1b 0%, #AB1628 100%);
+    }
+    .btn-vino:active {
+      transform: scale(0.98);
+    }
+    video, #photoPreview {
+      transform: scaleX(-1); /* Efecto espejo para selfie */
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center pb-24">
 
+  <!-- Barra Superior -->
+  <header class="w-full max-w-md px-5 pt-5 pb-3 flex items-center justify-between sticky top-0 z-30 bg-[#09090b]/90 backdrop-blur-md border-b border-zinc-800/80">
+    <div>
+      <p class="text-[11px] uppercase tracking-widest text-zinc-400 font-semibold">Módulo de Asistencia</p>
+      <h1 class="text-lg font-bold text-white tracking-tight">Pase de Lista Digital</h1>
+    </div>
+    <div id="gpsBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700">
+      <span id="gpsDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+      <span id="gpsText">Buscando GPS...</span>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal -->
+  <main class="w-full max-w-md px-4 mt-4 space-y-4">
+
+    <!-- Tarjeta de Reloj y Estado -->
+    <section class="glass-card rounded-2xl p-5 text-center relative overflow-hidden">
+      <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#5a1a2e] via-[#AB1628] to-emerald-500"></div>
+      <p id="currentDate" class="text-xs uppercase tracking-wider text-zinc-400 font-medium">Cargando fecha...</p>
+      <div id="currentTime" class="text-4xl font-extrabold text-white tracking-tight my-1">00:00:00</div>
+      <div class="flex items-center justify-center gap-2 mt-2">
+        <span id="shiftStatusBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-zinc-800 text-zinc-300">
+          Sin turno activo
+        </span>
+      </div>
+    </section>
+
+    <!-- Selector: Plantilla vs Eventual -->
+    <section class="glass-card rounded-2xl p-4 space-y-3">
+      <div class="grid grid-cols-2 gap-2 p-1 bg-zinc-900 rounded-xl border border-zinc-800">
+        <button id="tabPlantilla" onclick="setModo('plantilla')" class="py-2 text-xs font-bold rounded-lg bg-[#AB1628] text-white transition">
+          Personal de Plantilla
+        </button>
+        <button id="tabEventual" onclick="setModo('eventual')" class="py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition">
+          Eventual / Cubre-turno
+        </button>
+      </div>
+
+      <!-- Datos del Elemento -->
+      <div class="space-y-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold text-zinc-400 uppercase mb-1">Nombre completo o ID</label>
+          <input id="inputNombre" type="text" placeholder="Ej. Juan Pérez López" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#AB1628]" />
+        </div>
+
+        <div id="campoEventualExtra" class="hidden">
+          <label class="block text-[11px] font-semibold text-amber-400 uppercase mb-1">¿A quién cubre / Motivo?</label>
+          <input id="inputMotivo" type="text" placeholder="Ej. Cubre falta de Turno Nocturno" class="w-full bg-zinc-900 border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-zinc-400 uppercase mb-1">Punto de Servicio (Sede)</label>
+          <select id="selectSede" onchange="evaluarGeocerca()" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#AB1628]">
+            <!-- Se llena por JS -->
+          </select>
+        </div>
+
+        <!-- Estado de Geocerca -->
+        <div id="geoInfoBox" class="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between text-xs">
+          <div>
+            <p class="text-zinc-400">Distancia a la sede:</p>
+            <p id="distanciaTexto" class="font-bold text-zinc-200 mt-0.5">Calculando...</p>
+          </div>
+          <button onclick="obtenerUbicacion()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs border border-zinc-700">
+            Actualizar GPS
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Módulo de Cámara / Selfie -->
+    <section class="glass-card rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-300">Validación Facial (Selfie)</h2>
+        <span id="fotoStatus" class="text-[11px] font-semibold text-amber-400">Pendiente</span>
+      </div>
+
+      <div class="relative w-full aspect-[4/3] bg-zinc-950 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center">
+        <video id="cameraStream" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+        <img id="photoPreview" alt="Selfie capturada" class="w-full h-full object-cover hidden" />
+        <canvas id="photoCanvas" class="hidden"></canvas>
+
+        <!-- Placeholder inicial -->
+        <div id="cameraPlaceholder" class="text-center p-4">
+          <div class="w-12 h-12 rounded-full bg-zinc-900 border border-zinc-700 flex items-center justify-center mx-auto mb-2">
+            <svg class="w-6 h-6 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+          </div>
+          <p class="text-xs text-zinc-400">Activa la cámara para tomar tu evidencia en vivo</p>
+        </div>
+
+        <!-- Guía facial ovalada -->
+        <div id="faceGuide" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div class="w-40 h-52 rounded-full border-2 border-dashed border-emerald-400/70"></div>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="btnAbrirCamara" onclick="iniciarCamara()" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold border border-zinc-700 transition">
+          Activar Cámara
+        </button>
+        <button id="btnTomarFoto" onclick="capturarFoto()" class="hidden flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+          Capturar Selfie
+        </button>
+        <button id="btnRetomarFoto" onclick="iniciarCamara()" class="hidden flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold border border-zinc-700 transition">
+          Tomar otra vez
+        </button>
+      </div>
+    </section>
+
+    <!-- Botones de Fichaje -->
+    <section class="grid grid-cols-2 gap-3">
+      <button onclick="registrarAsistencia('ENTRADA')" class="py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-sm shadow-lg shadow-emerald-900/30 transition flex flex-col items-center justify-center gap-1">
+        <span>REGISTRAR ENTRADA</span>
+        <span class="text-[10px] font-medium text-emerald-100 opacity-90">Inicio de turno</span>
+      </button>
+
+      <button onclick="registrarAsistencia('SALIDA')" class="btn-vino py-4 rounded-2xl text-white font-bold text-sm shadow-lg shadow-red-950/40 transition flex flex-col items-center justify-center gap-1">
+        <span>REGISTRAR SALIDA</span>
+        <span class="text-[10px] font-medium text-red-100 opacity-90">Fin de turno</span>
+      </button>
+    </section>
+
+    <!-- Bitácora de Registros (Historial Local) -->
+    <section class="glass-card rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-300">Registros de Hoy</h2>
+        <button onclick="limpiarHistorial()" class="text-[11px] text-zinc-500 hover:text-red-400 transition">Limpiar</button>
+      </div>
+      <div id="listaRegistros" class="space-y-2.5">
+        <p class="text-xs text-zinc-500 text-center py-4">Aún no hay marcaciones registradas.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast de Notificación -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 max-w-xs w-[90%] px-4 py-3 rounded-xl text-xs font-semibold text-center shadow-2xl transition-all duration-300 opacity-0 pointer-events-none z-50"></div>
+
+  <script>
+    // ==========================================
+    // 1. CONFIGURACIÓN DE SEDES (GEOCERCAS)
+    // Reemplaza con las coordenadas reales de tus 16 puntos
+    // ==========================================
+    const SEDES = [
+      { id: "sede_1", nombre: "Residencial Gardenias", lat: 19.3467, lng: -99.1892, radioMetros: 150 },
+      { id: "sede_2", nombre: "Residencial SEI", lat: 19.3910, lng: -99.2720, radioMetros: 150 },
+      { id: "sede_3", nombre: "Fuente Azul", lat: 19.4326, lng: -99.1332, radioMetros: 150 },
+      { id: "sede_4", nombre: "Único de Coyoacán", lat: 19.3500, lng: -99.1620, radioMetros: 150 },
+      { id: "sede_libre", nombre: "Punto Abierto / Supervisión Móvil", lat: null, lng: null, radioMetros: null }
+    ];
+
+    // Estado de la App
+    let modoActual = "plantilla";
+    let ubicacionActual = null; // { lat, lng, precision }
+    let dentroDeGeocerca = false;
+    let distanciaActualMetros = null;
+    let streamActivo = null;
+    let fotoBase64 = null;
+
+    // ==========================================
+    // 2. INICIALIZACIÓN
+    // ==========================================
+    document.addEventListener("DOMContentLoaded", () => {
+      cargarSedes();
+      actualizarReloj();
+      setInterval(actualizarReloj, 1000);
+      obtenerUbicacion();
+      renderizarHistorial();
+    });
+
+    function cargarSedes() {
+      const select = document.getElementById("selectSede");
+      select.innerHTML = SEDES.map(s => `<option value="${s.id}">${s.nombre}</option>`).join("");
+    }
+
+    function actualizarReloj() {
+      const ahora = new Date();
+      document.getElementById("currentTime").textContent = ahora.toLocaleTimeString("es-MX", {
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      });
+      document.getElementById("currentDate").textContent = ahora.toLocaleDateString("es-MX", {
+        weekday: "long", day: "numeric", month: "long", year: "numeric"
+      });
+    }
+
+    function setModo(modo) {
+      modoActual = modo;
+      const tabP = document.getElementById("tabPlantilla");
+      const tabE = document.getElementById("tabEventual");
+      const extra = document.getElementById("campoEventualExtra");
+
+      if (modo === "plantilla") {
+        tabP.className = "py-2 text-xs font-bold rounded-lg bg-[#AB1628] text-white transition";
+        tabE.className = "py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition";
+        extra.classList.add("hidden");
+      } else {
+        tabE.className = "py-2 text-xs font-bold rounded-lg bg-amber-600 text-white transition";
+        tabP.className = "py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition";
+        extra.classList.remove("hidden");
+      }
+    }
+
+    // ==========================================
+    // 3. GEOLOCALIZACIÓN Y GEOCERCA (HAVERSINE)
+    // ==========================================
+    function obtenerUbicacion() {
+      const gpsText = document.getElementById("gpsText");
+      const gpsDot = document.getElementById("gpsDot");
+
+      if (!navigator.geolocation) {
+        gpsText.textContent = "Sin GPS";
+        gpsDot.className = "w-2 h-2 rounded-full bg-red-500";
+        mostrarToast("Tu navegador no soporta geolocalización.", "error");
+        return;
+      }
+
+      gpsText.textContent = "Ubicando...";
+      gpsDot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          ubicacionActual = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            precision: Math.round(pos.coords.accuracy)
+          };
+          gpsText.textContent = `GPS ±${ubicacionActual.precision}m`;
+          gpsDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          evaluarGeocerca();
+        },
+        (err) => {
+          gpsText.textContent = "GPS bloqueado";
+          gpsDot.className = "w-2 h-2 rounded-full bg-red-500";
+          document.getElementById("distanciaTexto").textContent = "Activa los permisos de ubicación";
+          mostrarToast("Activa el GPS para poder registrar asistencia.", "error");
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
+      const R = 6371e3; // Radio de la Tierra en metros
+      const rad = Math.PI / 180;
+      const dLat = (lat2 - lat1) * rad;
+      const dLon = (lon2 - lon1) * rad;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function evaluarGeocerca() {
+      const sedeId = document.getElementById("selectSede").value;
+      const sede = SEDES.find(s => s.id === sedeId);
+      const distEl = document.getElementById("distanciaTexto");
+
+      if (!ubicacionActual) {
+        distEl.textContent = "Esperando señal GPS...";
+        return;
+      }
+
+      if (!sede.lat) {
+        dentroDeGeocerca = true;
+        distanciaActualMetros = 0;
+        distEl.innerHTML = `<span class="text-emerald-400">Ubicación libre registrada</span>`;
+        return;
+      }
+
+      distanciaActualMetros = calcularDistanciaMetros(
+        ubicacionActual.lat, ubicacionActual.lng, sede.lat, sede.lng
+      );
+
+      if (distanciaActualMetros <= sede.radioMetros) {
+        dentroDeGeocerca = true;
+        distEl.innerHTML = `<span class="text-emerald-400">Dentro de geocerca (${distanciaActualMetros} m)</span>`;
+      } else {
+        dentroDeGeocerca = false;
+        distEl.innerHTML = `<span class="text-amber-400">Fuera de rango (${distanciaActualMetros} m / máx ${sede.radioMetros} m)</span>`;
+      }
+    }
+
+    // ==========================================
+    // 4. CÁMARA FRONTAL Y CAPTURA DE SELFIE
+    // ==========================================
+    async function iniciarCamara() {
+      try {
+        detenerCamara();
+        streamActivo = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+
+        const video = document.getElementById("cameraStream");
+        video.srcObject = streamActivo;
+        video.classList.remove("hidden");
+
+        document.getElementById("cameraPlaceholder").classList.add("hidden");
+        document.getElementById("photoPreview").classList.add("hidden");
+        document.getElementById("faceGuide").classList.remove("hidden");
+
+        document.getElementById("btnAbrirCamara").classList.add("hidden");
+        document.getElementById("btnRetomarFoto").classList.add("hidden");
+        document.getElementById("btnTomarFoto").classList.remove("hidden");
+      } catch (err) {
+        mostrarToast("No se pudo acceder a la cámara. Verifica permisos HTTPS.", "error");
+      }
+    }
+
+    function capturarFoto() {
+      const video = document.getElementById("cameraStream");
+      const canvas = document.getElementById("photoCanvas");
+      const preview = document.getElementById("photoPreview");
+
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext("2d");
+
+      // Dibujar imagen y estampar marca de agua con hora y GPS
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+      ctx.fillRect(0, canvas.height - 44, canvas.width, 44);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px Montserrat, sans-serif";
+      const timestamp = new Date().toLocaleString("es-MX");
+      const coords = ubicacionActual ? `${ubicacionActual.lat.toFixed(5)}, ${ubicacionActual.lng.toFixed(5)}` : "Sin GPS";
+      ctx.fillText(`${timestamp}  |  GPS: ${coords}`, 12, canvas.height - 17);
+
+      fotoBase64 = canvas.toDataURL("image/jpeg", 0.75);
+      preview.src = fotoBase64;
+      preview.classList.remove("hidden");
+
+      detenerCamara();
+      document.getElementById("cameraStream").classList.add("hidden");
+      document.getElementById("faceGuide").classList.add("hidden");
+      document.getElementById("btnTomarFoto").classList.add("hidden");
+      document.getElementById("btnRetomarFoto").classList.remove("hidden");
+
+      const status = document.getElementById("fotoStatus");
+      status.textContent = "Capturada ✓";
+      status.className = "text-[11px] font-semibold text-emerald-400";
+    }
+
+    function detenerCamara() {
+      if (streamActivo) {
+        streamActivo.getTracks().forEach(t => t.stop());
+        streamActivo = null;
+      }
+    }
+
+    // ==========================================
+    // 5. REGISTRO DE ASISTENCIA Y BITÁCORA
+    // ==========================================
+    function registrarAsistencia(tipo) {
+      const nombre = document.getElementById("inputNombre").value.trim();
+      const motivo = document.getElementById("inputMotivo").value.trim();
+      const sedeSelect = document.getElementById("selectSede");
+      const sedeNombre = sedeSelect.options[sedeSelect.selectedIndex].text;
+
+      if (!nombre) {
+        mostrarToast("Escribe tu nombre completo o ID.", "error");
+        return;
+      }
+      if (!ubicacionActual) {
+        mostrarToast("Se requiere ubicación GPS para fichar.", "error");
+        return;
+      }
+      if (!fotoBase64) {
+        mostrarToast("Toma tu selfie de validación antes de registrar.", "error");
+        return;
+      }
+
+      const registro = {
+        id: Date.now(),
+        tipo,
+        modo: modoActual,
+        nombre,
+        motivo: modoActual === "eventual" ? (motivo || "Cubre-turno") : "",
+        sede: sedeNombre,
+        fechaHora: new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }),
+        lat: ubicacionActual.lat,
+        lng: ubicacionActual.lng,
+        enGeocerca: dentroDeGeocerca,
+        distancia: distanciaActualMetros,
+        foto: fotoBase64
+      };
+
+      // Guardar en localStorage (aquí luego conectamos tu Azure Function / SharePoint)
+      const historial = JSON.parse(localStorage.getItem("asistencia_logs") || "[]");
+      historial.unshift(registro);
+      localStorage.setItem("asistencia_logs", JSON.stringify(historial));
+
+      // Actualizar UI
+      const badge = document.getElementById("shiftStatusBadge");
+      if (tipo === "ENTRADA") {
+        badge.textContent = `Turno activo • ${sedeNombre}`;
+        badge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+      } else {
+        badge.textContent = "Turno finalizado";
+        badge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-zinc-800 text-zinc-300";
+      }
+
+      renderizarHistorial();
+      mostrarToast(`${tipo} registrada correctamente.`, "ok");
+
+      // Reiniciar foto para la siguiente marcación
+      fotoBase64 = null;
+      document.getElementById("photoPreview").classList.add("hidden");
+      document.getElementById("cameraPlaceholder").classList.remove("hidden");
+      document.getElementById("btnRetomarFoto").classList.add("hidden");
+      document.getElementById("btnAbrirCamara").classList.remove("hidden");
+      const status = document.getElementById("fotoStatus");
+      status.textContent = "Pendiente";
+      status.className = "text-[11px] font-semibold text-amber-400";
+    }
+
+    function renderizarHistorial() {
+      const contenedor = document.getElementById("listaRegistros");
+      const historial = JSON.parse(localStorage.getItem("asistencia_logs") || "[]");
+
+      if (historial.length === 0) {
+        contenedor.innerHTML = `<p class="text-xs text-zinc-500 text-center py-4">Aún no hay marcaciones registradas.</p>`;
+        return;
+      }
+
+      contenedor.innerHTML = historial.map(item => `
+        <div class="flex items-center gap-3 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800">
+          <img src="${item.foto}" class="w-12 h-12 rounded-lg object-cover border border-zinc-700 shrink-0" />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-bold text-white truncate">${item.nombre}</p>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${item.tipo === 'ENTRADA' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}">
+                ${item.tipo} • ${item.fechaHora}
+              </span>
+            </div>
+            <p class="text-[11px] text-zinc-400 truncate">${item.sede}</p>
+            <div class="flex items-center gap-2 mt-0.5">
+              ${item.modo === 'eventual' ? `<span class="text-[10px] text-amber-400 font-semibold">Eventual: ${item.motivo}</span>` : ''}
+              <span class="text-[10px] ${item.enGeocerca ? 'text-emerald-400' : 'text-amber-400'}">
+                ${item.enGeocerca ? '✓ En geocerca' : `⚠ A ${item.distancia}m`}
+              </span>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function limpiarHistorial() {
+      localStorage.removeItem("asistencia_logs");
+      renderizarHistorial();
+      mostrarToast("Historial local limpiado.", "ok");
+    }
+
+    function mostrarToast(mensaje, tipo) {
+      const toast = document.getElementById("toast");
+      toast.textContent = mensaje;
+      toast.className = `fixed bottom-5 left-1/2 -translate-x-1/2 max-w-xs w-[90%] px-4 py-3 rounded-xl text-xs font-semibold text-center shadow-2xl transition-all duration-300 z-50 ${
+        tipo === "error" ? "bg-red-600 text-white" : "bg-emerald-600 text-white"
+      }`;
+      toast.style.opacity = "1";
+      setTimeout(() => { toast.style.opacity = "0"; }, 3000);
+    }
+  </script>
+</body>
+</html>

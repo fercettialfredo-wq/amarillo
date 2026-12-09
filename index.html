@@ -133,10 +133,12 @@
     </div>
 
     <section id="adminPersonal" class="space-y-4">
-      <div class="glass-card rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="font-cinzel text-xs font-bold uppercase tracking-widest text-white">Alta y Enrolamiento Facial</h2>
-          <span id="enrollFaceStatus" class="text-[11px] font-semibold text-amber-400">Sin rostro procesado</span>
+      <div class="glass-card rounded-2xl p-4 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-cinzel text-xs font-bold uppercase tracking-widest text-white">Alta y Registro Facial</h2>
+          <span id="enrollFaceStatus" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-900 text-amber-400 border border-zinc-800">
+            Pendiente de captura
+          </span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -145,8 +147,8 @@
             <input id="enrollNombre" type="text" placeholder="Ej. Carlos Ramírez Soto" class="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none" />
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">No. Empleado / ID</label>
-            <input id="enrollId" type="text" placeholder="Ej. GR-042" class="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none" />
+            <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Número de Seguridad Social (NSS)</label>
+            <input id="enrollNss" type="text" inputmode="numeric" maxlength="11" placeholder="Ej. 12345678901" class="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none" />
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Puesto / Turno</label>
@@ -158,34 +160,53 @@
           </div>
         </div>
 
-        <div class="p-3 rounded-xl bg-black/70 border border-zinc-800 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs font-semibold text-zinc-300">Fotografía biométrica (de frente y buena luz)</p>
-            <div class="flex gap-2">
-              <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-xs font-bold text-white border border-zinc-700 transition">
-                Subir Foto
-                <input id="enrollFile" type="file" accept="image/*" onchange="procesarFotoSubida(event)" class="hidden" />
-              </label>
-              <button id="btnEnrollCam" onclick="iniciarCamaraEnrolamiento()" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-[#5a1a2e] text-xs font-bold text-white border border-zinc-700 transition">
-                Usar Webcam
-              </button>
+        <div class="p-3.5 rounded-2xl bg-black/80 border border-zinc-800 space-y-3">
+          <div class="text-center">
+            <p class="text-xs font-bold text-white uppercase tracking-wider">Captura Biométrica en Vivo</p>
+            <p class="text-[11px] text-zinc-400 mt-0.5">Coloca el rostro dentro de la silueta y presiona capturar</p>
+          </div>
+
+          <div class="relative w-full max-w-xs mx-auto aspect-[3/4] sm:aspect-[4/3] bg-zinc-950 rounded-2xl overflow-hidden border-2 border-zinc-800 flex items-center justify-center">
+            <video id="enrollVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+            <img id="enrollPreview" alt="Rostro capturado" class="w-full h-full object-cover hidden" />
+            <canvas id="enrollCanvas" class="hidden"></canvas>
+
+            <div id="enrollPlaceholder" class="text-center p-5 space-y-2">
+              <div class="w-14 h-14 rounded-full bg-zinc-900 border border-[#5a1a2e] flex items-center justify-center mx-auto">
+                <svg class="w-7 h-7 text-[#AB1628]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+              </div>
+              <p class="text-xs text-zinc-400">Presiona "Activar Cámara" para escanear el rostro del elemento</p>
+            </div>
+
+            <div id="enrollFaceGuide" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div id="enrollFaceRing" class="w-40 h-52 rounded-full border-4 border-dashed border-white/75 transition-all duration-200"></div>
+            </div>
+
+            <div id="enrollLoadingOverlay" class="hidden absolute inset-0 z-20 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
+              <div class="w-10 h-10 rounded-full border-4 border-zinc-700 border-t-[#16a34a] animate-spin mb-3"></div>
+              <p id="enrollLoadingText" class="text-xs font-bold text-white uppercase tracking-wider">Analizando rostro...</p>
             </div>
           </div>
 
-          <div class="relative w-full max-w-xs mx-auto aspect-[4/3] bg-zinc-950 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center">
-            <video id="enrollVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
-            <img id="enrollPreview" alt="Vista previa facial" class="w-full h-full object-cover hidden" />
-            <canvas id="enrollCanvas" class="hidden"></canvas>
-            <p id="enrollPlaceholder" class="text-xs text-zinc-500 text-center px-4">Sube una foto del expediente o captura el rostro con la cámara.</p>
+          <div class="flex gap-2">
+            <button id="btnEnrollCam" onclick="iniciarCamaraEnrolamiento()" class="flex-1 py-3 rounded-xl bg-zinc-900 hover:bg-[#5a1a2e] text-white text-xs font-bold uppercase tracking-wider border border-zinc-700 transition">
+              Activar Cámara
+            </button>
+            <button id="btnEnrollSnap" onclick="capturarRostroEnrolamiento()" class="hidden flex-1 py-3 rounded-xl btn-emerald text-white text-xs font-black uppercase tracking-wider transition">
+              Capturar Rostro
+            </button>
+            <button id="btnEnrollRetake" onclick="iniciarCamaraEnrolamiento()" class="hidden flex-1 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold uppercase tracking-wider border border-zinc-700 transition">
+              Tomar Otra Vez
+            </button>
           </div>
-
-          <button id="btnEnrollSnap" onclick="capturarRostroEnrolamiento()" class="hidden w-full py-2.5 rounded-xl btn-emerald text-white text-xs font-bold transition">
-            Capturar y Analizar Rostro
-          </button>
         </div>
 
-        <button id="btnGuardarEmpleado" onclick="guardarEmpleado()" class="w-full py-3 rounded-xl btn-vino text-white text-xs font-bold uppercase tracking-wider transition">
-          Guardar Elemento en Plantilla
+        <button id="btnGuardarEmpleado" onclick="guardarEmpleado()" class="w-full py-3.5 rounded-xl btn-vino text-white text-sm font-black uppercase tracking-wider transition flex items-center justify-center gap-2">
+          <span id="saveSpinner" class="hidden w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+          <span id="saveBtnText">Guardar y Registrar Elemento</span>
         </button>
       </div>
 

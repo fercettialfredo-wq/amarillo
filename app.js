@@ -45,6 +45,10 @@ let evStream = null;
 let evPhotoBase64 = null;
 let evTipoActual = "ENTRADA";
 
+let ofEvStream = null;
+let ofEvPhotoBase64 = null;
+let ofEvTipoActual = "ENTRADA";
+
 document.addEventListener("DOMContentLoaded", async () => {
   verificarParametroURL();
   cargarSelectoresSedes();
@@ -132,6 +136,7 @@ function cambiarVistaPrincipal(vista) {
 
   if (vista === "kiosco") {
     detenerCamaraEnrolamiento();
+    detenerCamaraOfEv();
     vKiosco.classList.remove("hidden");
     vOficina.classList.add("hidden");
     nKiosco.className = "py-2 text-xs font-bold rounded-lg bg-[#AB1628] text-white transition";
@@ -152,6 +157,7 @@ function cambiarVistaPrincipal(vista) {
 function cambiarSubVistaOficina(sub) {
   const tabs = {
     personal: { sec: "adminPersonal", btn: "subTabPersonal" },
+    eventuales: { sec: "adminEventuales", btn: "subTabEventuales" },
     sedes: { sec: "adminSedes", btn: "subTabSedes" },
     bitacora: { sec: "adminBitacora", btn: "subTabBitacora" }
   };
@@ -161,14 +167,15 @@ function cambiarSubVistaOficina(sub) {
     const btnEl = document.getElementById(tabs[k].btn);
     if (k === sub) {
       secEl.classList.remove("hidden");
-      btnEl.className = "py-2 text-xs font-bold rounded-lg bg-[#5a1a2e] text-white transition";
+      btnEl.className = "py-2 text-[11px] sm:text-xs font-bold rounded-lg bg-[#5a1a2e] text-white transition";
     } else {
       secEl.classList.add("hidden");
-      btnEl.className = "py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition";
+      btnEl.className = "py-2 text-[11px] sm:text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition";
     }
   });
 
   if (sub !== "personal") detenerCamaraEnrolamiento();
+  if (sub !== "eventuales") detenerCamaraOfEv();
   if (sub === "bitacora") renderizarBitacoras();
 }
 
@@ -176,9 +183,11 @@ function cargarSelectoresSedes() {
   const optionsHtml = SEDES.map(s => `<option value="${s.id}">${s.nombre}</option>`).join("");
   const selectKiosco = document.getElementById("selectSedeKiosco");
   const selectEnroll = document.getElementById("enrollSede");
+  const selectOfEv = document.getElementById("ofEvSede");
 
   selectKiosco.innerHTML = optionsHtml;
   selectEnroll.innerHTML = optionsHtml;
+  selectOfEv.innerHTML = optionsHtml;
   selectKiosco.value = sedeKioscoActual;
 
   actualizarBadgeSedeKiosco();
@@ -476,14 +485,14 @@ function capturarEvidenciaDesdeVideo(videoEl, canvasId) {
   const ts = new Date().toLocaleString("es-MX");
   const coords = ubicacionActual
     ? `${ubicacionActual.lat.toFixed(5)}, ${ubicacionActual.lng.toFixed(5)}`
-    : "Sin GPS";
-  ctx.fillText(`${ts} | GPS: ${coords}`, 12, canvas.height - 16);
+    : "Oficina";
+  ctx.fillText(`${ts} | ${coords}`, 12, canvas.height - 16);
 
   return canvas.toDataURL("image/jpeg", 0.7);
 }
 
-function registrarMovimiento({ nss, nombre, puesto, modo, motivo, tipo, foto }) {
-  const sede = SEDES.find(s => s.id === sedeKioscoActual) || SEDES[0];
+function registrarMovimiento({ nss, nombre, puesto, modo, motivo, tipo, foto, sedeOverrideId, origen }) {
+  const sede = SEDES.find(s => s.id === (sedeOverrideId || sedeKioscoActual)) || SEDES[0];
   const ahora = new Date();
 
   const registro = {
@@ -494,15 +503,16 @@ function registrarMovimiento({ nss, nombre, puesto, modo, motivo, tipo, foto }) 
     modo,
     motivo,
     tipo,
+    origen: origen || "Kiosco",
     sedeId: sede.id,
     sedeNombre: sede.nombre,
     fecha: ahora.toLocaleDateString("es-MX"),
     hora: ahora.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
     lat: ubicacionActual ? ubicacionActual.lat : null,
     lng: ubicacionActual ? ubicacionActual.lng : null,
-    enGeocerca: dentroDeGeocerca,
-    distancia: distanciaActualMetros,
-    foto
+    enGeocerca: origen === "Oficina" ? true : dentroDeGeocerca,
+    distancia: origen === "Oficina" ? 0 : distanciaActualMetros,
+    foto: foto || ""
   };
 
   const historial = obtenerHistorial();
@@ -745,6 +755,95 @@ function renderizarEmpleados() {
   }).join("");
 }
 
+function setTipoOfEv(tipo) {
+  ofEvTipoActual = tipo;
+  const bIn = document.getElementById("ofEvBtnEntrada");
+  const bOut = document.getElementById("ofEvBtnSalida");
+  if (tipo === "ENTRADA") {
+    bIn.className = "py-2.5 rounded-xl text-xs font-black bg-[#16a34a] text-white";
+    bOut.className = "py-2.5 rounded-xl text-xs font-black bg-zinc-900 text-zinc-400 border border-zinc-800";
+  } else {
+    bOut.className = "py-2.5 rounded-xl text-xs font-black bg-[#AB1628] text-white";
+    bIn.className = "py-2.5 rounded-xl text-xs font-black bg-zinc-900 text-zinc-400 border border-zinc-800";
+  }
+}
+
+async function iniciarCamaraOfEv() {
+  try {
+    detenerCamaraOfEv();
+    ofEvStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    });
+    const video = document.getElementById("ofEvVideo");
+    video.srcObject = ofEvStream;
+    video.classList.remove("hidden");
+    document.getElementById("ofEvPlaceholder").classList.add("hidden");
+    document.getElementById("ofEvPreview").classList.add("hidden");
+    document.getElementById("btnOfEvCam").classList.add("hidden");
+    document.getElementById("btnOfEvSnap").classList.remove("hidden");
+  } catch {
+    mostrarToast("No se pudo abrir la cámara.", "error");
+  }
+}
+
+function detenerCamaraOfEv() {
+  if (ofEvStream) {
+    ofEvStream.getTracks().forEach(t => t.stop());
+    ofEvStream = null;
+  }
+  const video = document.getElementById("ofEvVideo");
+  if (video) video.classList.add("hidden");
+  const btnSnap = document.getElementById("btnOfEvSnap");
+  if (btnSnap) btnSnap.classList.add("hidden");
+  const btnCam = document.getElementById("btnOfEvCam");
+  if (btnCam) btnCam.classList.remove("hidden");
+}
+
+function capturarFotoOfEv() {
+  const video = document.getElementById("ofEvVideo");
+  ofEvPhotoBase64 = capturarEvidenciaDesdeVideo(video, "ofEvCanvas");
+  const preview = document.getElementById("ofEvPreview");
+  preview.src = ofEvPhotoBase64;
+  preview.classList.remove("hidden");
+  detenerCamaraOfEv();
+  document.getElementById("ofEvFotoStatus").textContent = "Foto lista ✓";
+  document.getElementById("ofEvFotoStatus").className = "text-[11px] text-[#16a34a] font-bold";
+}
+
+function guardarEventualOficina() {
+  const nombre = document.getElementById("ofEvNombre").value.trim();
+  const motivo = document.getElementById("ofEvMotivo").value.trim() || "Cubre-turno";
+  const sedeId = document.getElementById("ofEvSede").value;
+
+  if (!nombre) {
+    mostrarToast("Escribe el nombre del elemento eventual.", "error");
+    return;
+  }
+
+  registrarMovimiento({
+    nss: `EV-${Date.now().toString().slice(-4)}`,
+    nombre,
+    puesto: "Eventual",
+    modo: "eventual",
+    motivo,
+    tipo: ofEvTipoActual,
+    foto: ofEvPhotoBase64 || "",
+    sedeOverrideId: sedeId,
+    origen: "Oficina"
+  });
+
+  document.getElementById("ofEvNombre").value = "";
+  document.getElementById("ofEvMotivo").value = "";
+  document.getElementById("ofEvPreview").classList.add("hidden");
+  document.getElementById("ofEvPlaceholder").classList.remove("hidden");
+  document.getElementById("ofEvFotoStatus").textContent = "Sin foto";
+  document.getElementById("ofEvFotoStatus").className = "text-[11px] text-zinc-500 font-semibold";
+  ofEvPhotoBase64 = null;
+
+  mostrarToast(`✓ Eventual ${nombre} registrado en bitácora.`, "ok");
+}
+
 function renderizarSedesAdmin() {
   const contenedor = document.getElementById("listaSedesAdmin");
   const baseUrl = `${window.location.origin}${window.location.pathname}`;
@@ -866,7 +965,8 @@ function guardarAsistenciaEventual() {
     modo: "eventual",
     motivo,
     tipo: evTipoActual,
-    foto: evPhotoBase64
+    foto: evPhotoBase64,
+    origen: "Kiosco"
   });
 
   cerrarModalEventual();
@@ -902,9 +1002,13 @@ function renderizarBitacoras() {
 
 function generarCardRegistro(item) {
   const nssVal = item.nss || item.empleadoId || "";
+  const avatarHtml = item.foto
+    ? `<img src="${item.foto}" class="w-12 h-12 rounded-lg object-cover border border-zinc-700 shrink-0" />`
+    : `<div class="w-12 h-12 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-xs font-black text-amber-400 shrink-0">EV</div>`;
+
   return `
     <div class="flex items-center gap-3 p-2.5 rounded-xl bg-black/75 border border-zinc-800">
-      <img src="${item.foto}" class="w-12 h-12 rounded-lg object-cover border border-zinc-700 shrink-0" />
+      ${avatarHtml}
       <div class="flex-1 min-w-0">
         <div class="flex items-center justify-between gap-2">
           <p class="text-xs font-bold text-white truncate">${item.nombre}</p>
@@ -914,9 +1018,9 @@ function generarCardRegistro(item) {
         </div>
         <p class="text-[11px] text-zinc-400 truncate">${item.sedeNombre} • ${item.fecha}</p>
         <div class="flex items-center gap-2 mt-0.5 flex-wrap">
-          ${item.modo === 'eventual' ? `<span class="text-[10px] text-amber-400 font-semibold">Eventual: ${item.motivo}</span>` : `<span class="text-[10px] text-zinc-500">NSS: ${nssVal}</span>`}
+          ${item.modo === 'eventual' ? `<span class="text-[10px] text-amber-400 font-semibold">Eventual (${item.origen || 'Kiosco'}): ${item.motivo}</span>` : `<span class="text-[10px] text-zinc-500">NSS: ${nssVal}</span>`}
           <span class="text-[10px] ${item.enGeocerca ? 'text-[#16a34a]' : 'text-amber-400'}">
-            ${item.enGeocerca ? '✓ En sede' : `⚠ A ${item.distancia || 0}m`}
+            ${item.origen === 'Oficina' ? '✓ Registro Oficina' : (item.enGeocerca ? '✓ En sede' : `⚠ A ${item.distancia || 0}m`)}
           </span>
         </div>
       </div>
@@ -931,7 +1035,7 @@ function exportarCSV() {
     return;
   }
 
-  const encabezados = ["Fecha", "Hora", "NSS", "Nombre", "Tipo", "Modo", "Motivo", "Sede", "Geocerca", "Distancia_m", "Lat", "Lng"];
+  const encabezados = ["Fecha", "Hora", "NSS", "Nombre", "Tipo", "Modo", "Origen", "Motivo", "Sede", "Geocerca", "Distancia_m", "Lat", "Lng"];
   const filas = historial.map(r => [
     r.fecha,
     r.hora,
@@ -939,6 +1043,7 @@ function exportarCSV() {
     `"${r.nombre}"`,
     r.tipo,
     r.modo,
+    r.origen || "Kiosco",
     `"${r.motivo || ''}"`,
     `"${r.sedeNombre}"`,
     r.enGeocerca ? "SI" : "NO",

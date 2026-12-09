@@ -74,7 +74,7 @@ select option {
   background: linear-gradient(135deg, var(--vino-dark) 0%, var(--vino-mid) 45%, var(--vino-bright) 100%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 8px 20px -6px rgba(171, 22, 40, 0.55);
-  transition: transform 0.12s ease, filter 0.2s ease;
+  transition: transform 0.12s ease, filter 0.2s ease, opacity 0.2s ease;
 }
 
 .btn-vino:hover {
@@ -89,7 +89,7 @@ select option {
   background: linear-gradient(135deg, var(--emerald-dark) 0%, var(--emerald) 100%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 8px 20px -6px rgba(22, 163, 74, 0.45);
-  transition: transform 0.12s ease, filter 0.2s ease;
+  transition: transform 0.12s ease, filter 0.2s ease, opacity 0.2s ease;
 }
 
 .btn-emerald:hover {
@@ -102,17 +102,20 @@ select option {
 
 #kioscoVideo,
 #enrollVideo,
+#enrollPreview,
 #evVideo,
 #evPreview {
   transform: scaleX(-1);
 }
 
-#faceRing {
+#faceRing,
+#enrollFaceRing {
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
   animation: pulseNeutral 2.2s ease-in-out infinite;
 }
 
-#faceRing.ring-match {
+#faceRing.ring-match,
+#enrollFaceRing.ring-match {
   border-color: var(--emerald) !important;
   border-style: solid !important;
   box-shadow: 0 0 32px rgba(22, 163, 74, 0.75), 0 0 0 9999px rgba(0, 0, 0, 0.55);
@@ -120,7 +123,8 @@ select option {
   transform: scale(1.04);
 }
 
-#faceRing.ring-unknown {
+#faceRing.ring-unknown,
+#enrollFaceRing.ring-unknown {
   border-color: var(--amber) !important;
   border-style: solid !important;
   box-shadow: 0 0 26px rgba(245, 158, 11, 0.6), 0 0 0 9999px rgba(0, 0, 0, 0.55);

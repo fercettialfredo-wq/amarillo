@@ -6,11 +6,9 @@ const SCAN_COOLDOWN_MS = 10000;
 
 let modelsReady = false;
 let mediaStream = null;
-let selectedTipo = "ENTRADA";
 let currentLocation = { lat: null, lng: null };
 let lastCheckTimestamps = {};
 
-const modelStatusEl = document.getElementById("modelStatus");
 const liveClockEl = document.getElementById("liveClock");
 const gpsStatusEl = document.getElementById("gpsStatus");
 const videoChecador = document.getElementById("videoChecador");
@@ -20,11 +18,9 @@ const scanBanner = document.getElementById("scanBanner");
 const bannerTitle = document.getElementById("bannerTitle");
 const bannerSub = document.getElementById("bannerSub");
 const lastCheckBox = document.getElementById("lastCheckBox");
-const puntoSelect = document.getElementById("checadorPunto");
 
 document.addEventListener("DOMContentLoaded", () => {
   startClock();
-  initMovementButtons();
   initGps();
   bootChecador();
 });
@@ -37,17 +33,6 @@ function startClock() {
   };
   update();
   setInterval(update, 1000);
-}
-
-function initMovementButtons() {
-  const buttons = document.querySelectorAll(".move-btn");
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      buttons.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      selectedTipo = btn.dataset.tipo;
-    });
-  });
 }
 
 function initGps() {
@@ -91,8 +76,6 @@ async function startCamera() {
     });
     videoChecador.srcObject = mediaStream;
   } catch {
-    modelStatusEl.textContent = "Sin cámara";
-    modelStatusEl.className = "status-pill error";
     checadorHint.textContent = "Permite el acceso a la cámara";
   }
 }
@@ -105,12 +88,9 @@ async function loadModels() {
       faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
     ]);
     modelsReady = true;
-    modelStatusEl.textContent = "IA Lista";
-    modelStatusEl.className = "status-pill ready";
+    checadorHint.textContent = "Coloca tu rostro dentro de la silueta";
   } catch {
-    modelStatusEl.textContent = "Error IA";
-    modelStatusEl.className = "status-pill error";
-    checadorHint.textContent = "No se pudo cargar la IA facial";
+    checadorHint.textContent = "Error al iniciar reconocimiento";
   }
 }
 
@@ -137,7 +117,7 @@ async function processFrame() {
 
   const employees = getEmployees();
   if (employees.length === 0) {
-    checadorHint.textContent = "Rostro detectado · Sin base de personal";
+    checadorHint.textContent = "Rostro detectado · Sin personal registrado";
     return;
   }
 
@@ -170,12 +150,11 @@ async function processFrame() {
 }
 
 async function registerAttendance(employee, distance) {
-  const punto = puntoSelect.value;
   const fechaIso = new Date().toISOString();
   const horaLocal = new Date(fechaIso).toLocaleTimeString("es-MX", { hour12: false });
   const confianza = Math.max(0, Math.round((1 - distance) * 100));
 
-  const payload = `${employee.nss}|${selectedTipo}|${punto}|${fechaIso}|${currentLocation.lat},${currentLocation.lng}`;
+  const payload = `${employee.nss}|${fechaIso}|${currentLocation.lat},${currentLocation.lng}`;
   const hash = await generateSha256(payload);
 
   const logs = getLogs();
@@ -183,8 +162,6 @@ async function registerAttendance(employee, distance) {
     id: `LOG-${Date.now()}`,
     nombre: employee.nombre,
     nss: employee.nss,
-    movimiento: selectedTipo,
-    punto,
     fecha: fechaIso,
     lat: currentLocation.lat,
     lng: currentLocation.lng,
@@ -194,14 +171,14 @@ async function registerAttendance(employee, distance) {
 
   localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
 
-  checadorHint.textContent = `${selectedTipo} registrada`;
-  bannerTitle.textContent = `${employee.nombre} · ${selectedTipo}`;
-  bannerSub.textContent = `${horaLocal} · ${punto} · Confianza ${confianza}%`;
+  checadorHint.textContent = "Asistencia registrada";
+  bannerTitle.textContent = employee.nombre;
+  bannerSub.textContent = `Registrado a las ${horaLocal} · Confianza ${confianza}%`;
   scanBanner.classList.remove("hidden");
 
   lastCheckBox.innerHTML = `
     <strong>Último registro:</strong> ${escapeHtml(employee.nombre)} (${escapeHtml(employee.nss)})<br>
-    ${selectedTipo} · ${horaLocal} · ${escapeHtml(punto)}<br>
+    Hora: ${horaLocal} · GPS: ${currentLocation.lat ?? "--"}, ${currentLocation.lng ?? "--"}<br>
     Hash: ${hash.slice(0, 16)}...
   `;
 

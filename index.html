@@ -1,43 +1,72 @@
-const CACHE_NAME = "ravens-access-pwa-v1";
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./style.css?v=6",
-  "./app.js?v=6",
-  "./manifest.json",
-  "./logo.png",
-  "./logo_256.png",
-  "./logo_512.png"
-];
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#5a1a2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ravens Access">
+  <title>Ravens Access | Checador Biométrico</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./logo_256.png">
+  <link rel="apple-touch-icon" href="./logo_256.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css?v=6">
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+  <script defer src="./app.js?v=6"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./logo.png" alt="Ravens Access" class="brand-logo">
+      <div class="brand-text">
+        <h1>Ravens Access</h1>
+        <span>Control de Asistencia</span>
+      </div>
+    </div>
+  </header>
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
-  self.skipWaiting();
-});
+  <main class="container">
+    <section class="card">
+      <div class="meta-bar">
+        <div id="liveClock" class="clock">00:00:00</div>
+        <div id="gpsStatus" class="gps-badge">GPS: Buscando...</div>
+      </div>
 
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    )
-  );
-  self.clients.claim();
-});
+      <div class="camera-stage" id="checadorStage">
+        <video id="videoChecador" autoplay muted playsinline></video>
+        <svg class="silhouette-overlay" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <mask id="maskChecador">
+              <rect width="300" height="400" fill="white" />
+              <path d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" fill="black" />
+            </mask>
+          </defs>
+          <rect width="300" height="400" fill="rgba(9, 9, 13, 0.74)" mask="url(#maskChecador)" />
+          <path class="silhouette-outline" d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" />
+          <ellipse class="face-guide" cx="126" cy="148" rx="14" ry="7" />
+          <ellipse class="face-guide" cx="174" cy="148" rx="14" ry="7" />
+          <path class="face-guide" d="M 150 142 L 150 184 M 142 184 Q 150 190 158 184" />
+          <path class="face-guide" d="M 132 212 Q 150 222 168 212" />
+        </svg>
 
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return (
-        cached ||
-        fetch(event.request).catch(() => caches.match("./index.html"))
-      );
-    })
-  );
-});
+        <div class="hud-top">
+          <span id="checadorHint" class="hud-pill">Iniciando cámara...</span>
+        </div>
+
+        <div id="scanBanner" class="scan-banner hidden">
+          <strong id="bannerTitle">Asistencia Registrada</strong>
+          <span id="bannerSub"></span>
+        </div>
+      </div>
+
+      <div id="lastCheckBox" class="last-check">
+        <strong>Último registro:</strong> Sin checadas en esta sesión.
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,6 +1,7 @@
 {
-  "name": "Ravens Access | Control de Asistencia",
-  "short_name": "Ravens Access",
+  "id": "/asistencia-ravens-access",
+  "name": "Asistencia Ravens Access",
+  "short_name": "Asistencia Ravens",
   "description": "Checador biométrico de asistencia para personal de seguridad",
   "start_url": "./index.html",
   "scope": "./",
@@ -13,13 +14,13 @@
       "src": "./logo_256.png",
       "sizes": "256x256",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "./logo_512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

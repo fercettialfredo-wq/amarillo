@@ -1,13 +1,28 @@
+const LOGIC_APP_URL = "PEGA_AQUI_TU_URL_DE_RAVENS_LOG_ASYNC";
 const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
-const STORAGE_EMPLOYEES = "ravens_access_employees_v2";
-const STORAGE_LOGS = "ravens_access_logs_v2";
+const STORAGE_EMPLOYEES = "ravens_access_employees_v3";
+const STORAGE_LOGS = "ravens_access_logs_v3";
+const STORAGE_QUEUE = "ravens_access_pending_queue_v1";
 const MATCH_THRESHOLD = 0.5;
 const SCAN_COOLDOWN_MS = 10000;
+const DEFAULT_RADIUS_METERS = 150;
+
+const GEOCERCAS = [
+  { nombre: "Punto 01 - Corporativo", lat: 19.432608, lng: -99.133209, radio: 150 },
+  { nombre: "Punto 02 - Gardenias", lat: 19.350000, lng: -99.200000, radio: 150 },
+  { nombre: "Punto 03 - Fuente Azul", lat: 19.360000, lng: -99.210000, radio: 150 },
+  { nombre: "Punto 04 - Único Coyoacán", lat: 19.346700, lng: -99.161700, radio: 150 },
+  { nombre: "Punto 05 - Residencial SEI", lat: 19.370000, lng: -99.220000, radio: 150 },
+  { nombre: "Punto 06 - Bosque Real", lat: 19.423000, lng: -99.293000, radio: 200 },
+  { nombre: "Punto 07 - Hacienda el Ciervo", lat: 19.399000, lng: -99.286000, radio: 150 },
+  { nombre: "Punto 08 - Residencial Isola", lat: 19.380000, lng: -99.230000, radio: 150 }
+];
 
 let modelsReady = false;
 let mediaStream = null;
 let currentLocation = { lat: null, lng: null };
 let lastCheckTimestamps = {};
+let isSyncingQueue = false;
 
 const liveClockEl = document.getElementById("liveClock");
 const gpsStatusEl = document.getElementById("gpsStatus");
@@ -24,6 +39,13 @@ document.addEventListener("DOMContentLoaded", () => {
   startClock();
   initGps();
   bootChecador();
+
+  window.addEventListener("online", () => {
+    syncEmployeesFromServer();
+    flushOfflineQueue();
+  });
+
+  setInterval(flushOfflineQueue, 30000);
 });
 
 function registerServiceWorker() {
@@ -67,7 +89,8 @@ function initGps() {
 
 async function bootChecador() {
   await startCamera();
-  await loadModels();
+  await Promise.all([loadModels(), syncEmployeesFromServer()]);
+  flushOfflineQueue();
   setInterval(processFrame, 450);
 }
 
@@ -101,6 +124,43 @@ async function loadModels() {
   }
 }
 
+async function syncEmployeesFromServer() {
+  if (!LOGIC_APP_URL || LOGIC_APP_URL.includes("PEGA_AQUI")) return;
+  try {
+    const res = await fetch(LOGIC_APP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accion: "GET_PERSONAL" })
+    });
+    if (!res.ok) return;
+
+    const rawList = await res.json();
+    if (!Array.isArray(rawList)) return;
+
+    const parsed = rawList
+      .map((item) => {
+        let descriptor = null;
+        try {
+          descriptor = typeof item.vector === "string" ? JSON.parse(item.vector) : item.vector;
+        } catch {
+          descriptor = null;
+        }
+        if (!Array.isArray(descriptor) || descriptor.length === 0) return null;
+        return {
+          id: String(item.id || item.nss),
+          nombre: String(item.nombre || "").trim(),
+          nss: String(item.nss || "").trim(),
+          descriptor
+        };
+      })
+      .filter(Boolean);
+
+    localStorage.setItem(STORAGE_EMPLOYEES, JSON.stringify(parsed));
+  } catch {
+    // Si no hay internet, sigue usando el caché local sin interrumpir
+  }
+}
+
 async function processFrame() {
   if (!modelsReady || !mediaStream || videoChecador.readyState < 2) return;
 
@@ -124,7 +184,7 @@ async function processFrame() {
 
   const employees = getEmployees();
   if (employees.length === 0) {
-    checadorHint.textContent = "Rostro detectado · Sin personal registrado";
+    checadorHint.textContent = "Rostro detectado · Sin personal cargado";
     return;
   }
 
@@ -150,48 +210,123 @@ async function processFrame() {
     }
 
     lastCheckTimestamps[bestMatch.id] = now;
-    await registerAttendance(bestMatch, lowestDistance);
+    await registerAttendance(bestMatch);
   } else {
     checadorHint.textContent = "Rostro no reconocido";
   }
 }
 
-async function registerAttendance(employee, distance) {
+async function registerAttendance(employee) {
   const fechaIso = new Date().toISOString();
   const horaLocal = new Date(fechaIso).toLocaleTimeString("es-MX", { hour12: false });
-  const confianza = Math.max(0, Math.round((1 - distance) * 100));
+  const lat = currentLocation.lat ?? 0;
+  const lng = currentLocation.lng ?? 0;
+  const puntoServicio = resolveGeofence(currentLocation.lat, currentLocation.lng);
 
-  const payload = `${employee.nss}|${fechaIso}|${currentLocation.lat},${currentLocation.lng}`;
-  const hash = await generateSha256(payload);
+  const hashPayload = `${employee.nss}|${fechaIso}|${lat},${lng}|${puntoServicio}`;
+  const hashSHA256 = await generateSha256(hashPayload);
 
-  const logs = getLogs();
-  logs.unshift({
-    id: `LOG-${Date.now()}`,
+  const record = {
+    accion: "REGISTRAR_ASISTENCIA",
     nombre: employee.nombre,
     nss: employee.nss,
-    fecha: fechaIso,
-    lat: currentLocation.lat,
-    lng: currentLocation.lng,
-    confianza,
-    hash
-  });
+    fechaHora: fechaIso,
+    latitud: lat,
+    longitud: lng,
+    puntoServicio,
+    hashSHA256
+  };
 
-  localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
+  const logs = getLogs();
+  logs.unshift(record);
+  localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs.slice(0, 100)));
 
+  const sent = await sendAttendanceToServer(record);
+  if (!sent) {
+    enqueueOffline(record);
+  }
+
+  const syncLabel = sent ? "Sincronizado" : "Guardado offline (pendiente)";
   checadorHint.textContent = "Asistencia registrada";
   bannerTitle.textContent = employee.nombre;
-  bannerSub.textContent = `Registrado a las ${horaLocal} · Confianza ${confianza}%`;
+  bannerSub.textContent = `${horaLocal} · ${syncLabel}`;
   scanBanner.classList.remove("hidden");
 
   lastCheckBox.innerHTML = `
     <strong>Último registro:</strong> ${escapeHtml(employee.nombre)} (${escapeHtml(employee.nss)})<br>
-    Hora: ${horaLocal} · GPS: ${currentLocation.lat ?? "--"}, ${currentLocation.lng ?? "--"}<br>
-    Hash: ${hash.slice(0, 16)}...
+    Hora: ${horaLocal} · ${syncLabel}<br>
+    Hash: ${hashSHA256.slice(0, 16)}...
   `;
 
   setTimeout(() => {
     scanBanner.classList.add("hidden");
   }, 4000);
+}
+
+async function sendAttendanceToServer(record) {
+  if (!LOGIC_APP_URL || LOGIC_APP_URL.includes("PEGA_AQUI") || !navigator.onLine) {
+    return false;
+  }
+  try {
+    const res = await fetch(LOGIC_APP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(record)
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+function enqueueOffline(record) {
+  const queue = getQueue();
+  queue.push(record);
+  localStorage.setItem(STORAGE_QUEUE, JSON.stringify(queue));
+}
+
+async function flushOfflineQueue() {
+  if (isSyncingQueue || !navigator.onLine) return;
+  const queue = getQueue();
+  if (queue.length === 0) return;
+
+  isSyncingQueue = true;
+  const remaining = [];
+
+  for (const item of queue) {
+    const ok = await sendAttendanceToServer(item);
+    if (!ok) remaining.push(item);
+  }
+
+  localStorage.setItem(STORAGE_QUEUE, JSON.stringify(remaining));
+  isSyncingQueue = false;
+}
+
+function resolveGeofence(lat, lng) {
+  if (lat === null || lng === null) return "Sin GPS";
+  let closestName = "Fuera de geocerca";
+  let minDistance = Infinity;
+
+  for (const site of GEOCERCAS) {
+    const dist = haversineMeters(lat, lng, site.lat, site.lng);
+    const radius = site.radio || DEFAULT_RADIUS_METERS;
+    if (dist <= radius && dist < minDistance) {
+      minDistance = dist;
+      closestName = site.nombre;
+    }
+  }
+  return closestName;
+}
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 async function generateSha256(text) {
@@ -216,6 +351,14 @@ function getEmployees() {
 function getLogs() {
   try {
     return JSON.parse(localStorage.getItem(STORAGE_LOGS)) || [];
+  } catch {
+    return [];
+  }
+}
+
+function getQueue() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_QUEUE)) || [];
   } catch {
     return [];
   }

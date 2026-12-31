@@ -27,7 +27,7 @@ body {
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   padding: 14px 18px;
   background: linear-gradient(135deg, var(--vino-oscuro), #240912);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -60,7 +60,7 @@ body {
 
 .brand-text h1 {
   font-family: "Cinzel", serif;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.6px;
   line-height: 1.2;
@@ -70,28 +70,6 @@ body {
   font-size: 11px;
   color: #e2d5d9;
   letter-spacing: 0.4px;
-}
-
-.status-pill {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  white-space: nowrap;
-}
-
-.status-pill.ready {
-  background: rgba(22, 163, 74, 0.22);
-  border-color: var(--verde-exito);
-  color: #86efac;
-}
-
-.status-pill.error {
-  background: rgba(171, 22, 40, 0.35);
-  border-color: var(--vino-acento);
-  color: #fca5a5;
 }
 
 .container {
@@ -119,7 +97,7 @@ body {
 }
 
 .clock {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: 0.5px;
   color: #ffffff;
@@ -139,67 +117,6 @@ body {
   color: #86efac;
   border-color: rgba(22, 163, 74, 0.5);
   background: rgba(22, 163, 74, 0.12);
-}
-
-.movement-toggle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.move-btn {
-  padding: 11px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--borde);
-  background: #0d0d13;
-  color: var(--texto-sec);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.move-btn.active[data-tipo="ENTRADA"] {
-  background: rgba(22, 163, 74, 0.22);
-  border-color: var(--verde-exito);
-  color: #86efac;
-}
-
-.move-btn.active[data-tipo="SALIDA"] {
-  background: rgba(171, 22, 40, 0.28);
-  border-color: var(--vino-acento);
-  color: #fecdd3;
-}
-
-.field-row {
-  margin-bottom: 14px;
-}
-
-.field-row label {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--texto-sec);
-  margin-bottom: 6px;
-}
-
-.field-row select {
-  width: 100%;
-  padding: 11px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--borde);
-  background: #0d0d13;
-  color: var(--texto);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  outline: none;
-}
-
-.field-row select:focus {
-  border-color: var(--vino-acento);
 }
 
 .camera-stage {

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alta Biométrica | Ravens Access</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+  <style>
+    :root {
+      --bg: #09090d;
+      --card: #14141c;
+      --wine: #5a1a2e;
+      --wine-bright: #ab1628;
+      --green: #16a34a;
+      --text: #f4f4f6;
+      --muted: #9ca3af;
+      --border: #272736;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 20px 14px;
+    }
+    .container {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .header h1 { font-size: 1.05rem; font-weight: 700; }
+    .badge {
+      font-size: 0.72rem;
+      background: var(--wine);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    .field input {
+      background: #0d0d14;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 11px 12px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--wine-bright); }
+    .camera-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    .oval {
+      position: absolute;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      width: 62%;
+      height: 68%;
+      border: 2px dashed rgba(255, 255, 255, 0.55);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .shots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .shot-pill {
+      text-align: center;
+      font-size: 0.76rem;
+      padding: 8px 6px;
+      border-radius: 8px;
+      background: #0d0d14;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .shot-pill.done {
+      background: rgba(22, 163, 74, 0.16);
+      border-color: var(--green);
+      color: #86efac;
+    }
+    .status {
+      font-size: 0.84rem;
+      text-align: center;
+      color: var(--muted);
+      min-height: 20px;
+    }
+    .status.ok { color: #86efac; }
+    .status.err { color: #fca5a5; }
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: var(--wine);
+      transition: opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.save { background: var(--green); }
+    .btn.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      padding: 9px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Alta Biométrica</h1>
+      <span class="badge">Ravens Access</span>
+    </div>
+
+    <div class="field">
+      <label for="nombre">Nombre completo</label>
+      <input id="nombre" type="text" placeholder="Ej. Juan Pérez López" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label for="nss">NSS (11 dígitos)</label>
+      <input id="nss" type="text" inputmode="numeric" maxlength="11" placeholder="Ej. 12345678901" autocomplete="off">
+    </div>
+
+    <div class="camera-box">
+      <video id="video" autoplay muted playsinline></video>
+      <div class="oval"></div>
+    </div>
+
+    <div class="shots">
+      <div class="shot-pill" id="shot1">1. Frente</div>
+      <div class="shot-pill" id="shot2">2. Leve izq.</div>
+      <div class="shot-pill" id="shot3">3. Leve der.</div>
+    </div>
+
+    <div class="status" id="status">Cargando modelos biométricos...</div>
+
+    <button class="btn" id="btnCapture" disabled>Capturar toma 1 de 3</button>
+    <button class="btn save" id="btnSave" disabled>Guardar en SharePoint</button>
+    <button class="btn secondary" id="btnReset">Reiniciar tomas</button>
+  </div>
+
+  <script>
+    const PROXY_URL = "https://proxybiometrico.azurewebsites.net/api/asistencia-proxy";
+    const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+
+    const video = document.getElementById("video");
+    const nombreInput = document.getElementById("nombre");
+    const nssInput = document.getElementById("nss");
+    const statusEl = document.getElementById("status");
+    const btnCapture = document.getElementById("btnCapture");
+    const btnSave = document.getElementById("btnSave");
+    const btnReset = document.getElementById("btnReset");
+    const pills = [
+      document.getElementById("shot1"),
+      document.getElementById("shot2"),
+      document.getElementById("shot3")
+    ];
+
+    let descriptors = [];
+    let modelsReady = false;
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      await startCamera();
+      await loadModels();
+    });
+
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 800 } },
+          audio: false
+        });
+        video.srcObject = stream;
+      } catch {
+        setStatus("Permite el acceso a la cámara para continuar.", "err");
+      }
+    }
+
+    async function loadModels() {
+      try {
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        ]);
+        modelsReady = true;
+        btnCapture.disabled = false;
+        setStatus("Listo. Toma 1: mira de frente a la cámara.");
+      } catch {
+        setStatus("Error al cargar modelos de reconocimiento.", "err");
+      }
+    }
+
+    btnCapture.addEventListener("click", async () => {
+      if (!modelsReady || descriptors.length >= 3) return;
+      btnCapture.disabled = true;
+      setStatus("Analizando rostro...");
+
+      const detection = await faceapi
+        .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+
+      if (!detection) {
+        setStatus("No se detectó rostro. Acércate y mejora la luz.", "err");
+        btnCapture.disabled = false;
+        return;
+      }
+
+      descriptors.push(Array.from(detection.descriptor));
+      pills[descriptors.length - 1].classList.add("done");
+
+      if (descriptors.length === 1) {
+        setStatus("Toma 1 lista. Gira ligeramente a la izquierda para la toma 2.", "ok");
+        btnCapture.textContent = "Capturar toma 2 de 3";
+        btnCapture.disabled = false;
+      } else if (descriptors.length === 2) {
+        setStatus("Toma 2 lista. Gira ligeramente a la derecha para la toma 3.", "ok");
+        btnCapture.textContent = "Capturar toma 3 de 3";
+        btnCapture.disabled = false;
+      } else {
+        setStatus("3 tomas completas. Ya puedes guardar en SharePoint.", "ok");
+        btnCapture.textContent = "Tomas completadas";
+        btnSave.disabled = false;
+      }
+    });
+
+    btnSave.addEventListener("click", async () => {
+      const nombre = nombreInput.value.trim();
+      const nss = nssInput.value.trim();
+
+      if (!nombre || !nss) {
+        setStatus("Captura el nombre completo y el NSS.", "err");
+        return;
+      }
+      if (descriptors.length < 3) {
+        setStatus("Completa las 3 tomas faciales primero.", "err");
+        return;
+      }
+
+      btnSave.disabled = true;
+      setStatus("Enviando registro a SharePoint...");
+
+      const avgVector = averageDescriptors(descriptors);
+
+      try {
+        const res = await fetch(PROXY_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            accion: "REGISTRAR_PERSONAL",
+            nombre,
+            nss,
+            vectorFacial: JSON.stringify(avgVector)
+          })
+        });
+
+        const json = await res.json();
+        if (res.ok && json.success) {
+          setStatus(`Guardado correctamente: ${nombre}`, "ok");
+          resetForm(false);
+        } else {
+          setStatus(`Error: ${json.message || "No se pudo guardar."}`, "err");
+          btnSave.disabled = false;
+        }
+      } catch {
+        setStatus("Error de conexión con el proxy.", "err");
+        btnSave.disabled = false;
+      }
+    });
+
+    btnReset.addEventListener("click", () => resetForm(true));
+
+    function resetForm(clearStatus) {
+      descriptors = [];
+      nombreInput.value = "";
+      nssInput.value = "";
+      pills.forEach((p) => p.classList.remove("done"));
+      btnCapture.textContent = "Capturar toma 1 de 3";
+      btnCapture.disabled = !modelsReady;
+      btnSave.disabled = true;
+      if (clearStatus) setStatus("Listo para un nuevo registro.");
+    }
+
+    function averageDescriptors(list) {
+      const len = list[0].length;
+      const avg = new Array(len).fill(0);
+      for (const vec of list) {
+        for (let i = 0; i < len; i++) avg[i] += vec[i];
+      }
+      return avg.map((v) => Number((v / list.length).toFixed(6)));
+    }
+
+    function setStatus(msg, type = "") {
+      statusEl.textContent = msg;
+      statusEl.className = "status" + (type ? ` ${type}` : "");
+    }
+  </script>
+</body>
+</html>

@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Ravens Access | Control de Asistencias</title>
-  <link rel="stylesheet" href="./styles.css?v=2">
+  <title>Ravens Access | Checador Biométrico</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css?v=3">
   <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
-  <script defer src="./app.js?v=2"></script>
+  <script defer src="./app.js?v=3"></script>
 </head>
 <body>
   <header class="topbar">
@@ -14,192 +17,77 @@
       <div class="brand-badge">RA</div>
       <div class="brand-text">
         <h1>Ravens Access</h1>
-        <span>Control de Asistencia Biométrico</span>
+        <span>Checador de Guardia</span>
       </div>
     </div>
-    <div id="modelStatus" class="status-pill loading">Cargando IA...</div>
+    <div id="modelStatus" class="status-pill">Cargando IA...</div>
   </header>
 
-  <nav class="tabs">
-    <button class="tab-btn active" data-tab="checador">Checador</button>
-    <button class="tab-btn" data-tab="registro">Registro (3 Tomas)</button>
-    <button class="tab-btn" data-tab="historial">Registros</button>
-  </nav>
-
   <main class="container">
-    <section id="tab-checador" class="tab-panel active">
-      <div class="card">
-        <div class="card-header">
-          <h2>Escaneo Automático</h2>
-          <span id="gpsStatus" class="gps-badge">GPS: Obteniendo...</span>
-        </div>
-
-        <div class="camera-stage" id="checadorStage">
-          <video id="videoChecador" autoplay muted playsinline></video>
-          <svg class="silhouette-overlay" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
-            <defs>
-              <mask id="maskChecador">
-                <rect width="300" height="400" fill="white" />
-                <path d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" fill="black" />
-              </mask>
-            </defs>
-            <rect width="300" height="400" fill="rgba(10, 10, 14, 0.72)" mask="url(#maskChecador)" />
-            <path class="silhouette-outline" d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" />
-            <ellipse class="face-guide" cx="126" cy="148" rx="14" ry="7" />
-            <ellipse class="face-guide" cx="174" cy="148" rx="14" ry="7" />
-            <path class="face-guide" d="M 150 142 L 150 184 M 142 184 Q 150 190 158 184" />
-            <path class="face-guide" d="M 132 212 Q 150 222 168 212" />
-          </svg>
-          <div class="camera-hud-top">
-            <span id="checadorHint" class="hud-pill">Coloca tu rostro dentro de la silueta</span>
-          </div>
-          <div id="scanBanner" class="scan-banner hidden"></div>
-        </div>
-
-        <div class="checador-controls">
-          <div class="field-row">
-            <label for="checadorTipo">Tipo de movimiento</label>
-            <select id="checadorTipo">
-              <option value="ENTRADA">Entrada de turno</option>
-              <option value="SALIDA">Salida de turno</option>
-            </select>
-          </div>
-          <div class="field-row">
-            <label for="checadorPunto">Punto de servicio</label>
-            <select id="checadorPunto">
-              <option value="Punto 01 - Corporativo">Punto 01 - Corporativo</option>
-              <option value="Punto 02 - Gardenias">Punto 02 - Gardenias</option>
-              <option value="Punto 03 - Fuente Azul">Punto 03 - Fuente Azul</option>
-              <option value="Punto 04 - Único Coyoacán">Punto 04 - Único Coyoacán</option>
-              <option value="Punto 05 - Residencial SEI">Punto 05 - Residencial SEI</option>
-              <option value="Punto 06 - Bosque Real">Punto 06 - Bosque Real</option>
-              <option value="Punto 07 - Hacienda el Ciervo">Punto 07 - Hacienda el Ciervo</option>
-              <option value="Punto 08 - Residencial Isola">Punto 08 - Residencial Isola</option>
-              <option value="Punto 09">Punto 09</option>
-              <option value="Punto 10">Punto 10</option>
-              <option value="Punto 11">Punto 11</option>
-              <option value="Punto 12">Punto 12</option>
-              <option value="Punto 13">Punto 13</option>
-              <option value="Punto 14">Punto 14</option>
-              <option value="Punto 15">Punto 15</option>
-              <option value="Punto 16">Punto 16</option>
-            </select>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-registro" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <h2>Alta de Personal (3 Tomas)</h2>
-          <span id="stepCounter" class="step-badge">Toma 1 de 3</span>
-        </div>
-
-        <div class="camera-stage" id="registroStage">
-          <video id="videoRegistro" autoplay muted playsinline></video>
-          <svg class="silhouette-overlay" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
-            <defs>
-              <mask id="maskRegistro">
-                <rect width="300" height="400" fill="white" />
-                <path d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" fill="black" />
-              </mask>
-            </defs>
-            <rect width="300" height="400" fill="rgba(10, 10, 14, 0.72)" mask="url(#maskRegistro)" />
-            <path class="silhouette-outline" d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" />
-            <ellipse class="face-guide" cx="126" cy="148" rx="14" ry="7" />
-            <ellipse class="face-guide" cx="174" cy="148" rx="14" ry="7" />
-            <path class="face-guide" d="M 150 142 L 150 184 M 142 184 Q 150 190 158 184" />
-            <path class="face-guide" d="M 132 212 Q 150 222 168 212" />
-          </svg>
-          <div class="camera-hud-top">
-            <span id="registroPoseGuide" class="hud-pill pose-highlight">Paso 1: Mira de frente</span>
-          </div>
-          <div class="camera-hud-bottom">
-            <span id="registroFaceState" class="hud-sub">Buscando rostro...</span>
-          </div>
-        </div>
-
-        <div class="capture-strip">
-          <div class="shot-slot active" id="slot0">
-            <img id="thumb0" alt="Frente" class="hidden">
-            <span>1. Frente</span>
-          </div>
-          <div class="shot-slot" id="slot1">
-            <img id="thumb1" alt="Izquierda" class="hidden">
-            <span>2. Izquierda</span>
-          </div>
-          <div class="shot-slot" id="slot2">
-            <img id="thumb2" alt="Derecha" class="hidden">
-            <span>3. Derecha</span>
-          </div>
-        </div>
-
-        <div class="capture-actions">
-          <button type="button" id="btnCapturarToma" class="btn btn-primary" disabled>Capturar Toma 1 (Frente)</button>
-          <button type="button" id="btnReiniciarTomas" class="btn btn-secondary">Reiniciar Tomas</button>
-        </div>
-
-        <form id="registroForm" class="form-grid">
-          <div class="field-row">
-            <label for="regNombre">Nombre completo</label>
-            <input type="text" id="regNombre" placeholder="Ej. Juan Pérez López" required>
-          </div>
-
-          <div class="field-row">
-            <label for="regNss">Número de Seguro Social (NSS)</label>
-            <input type="text" id="regNss" inputmode="numeric" maxlength="11" placeholder="11 dígitos" required>
-          </div>
-
-          <div class="field-row">
-            <label for="regTipo">Tipo de personal</label>
-            <select id="regTipo">
-              <option value="FIJO">Personal Fijo</option>
-              <option value="EVENTUAL">Eventual / Rotativo</option>
-            </select>
-          </div>
-
-          <div class="field-row">
-            <label for="regPunto">Punto asignado</label>
-            <select id="regPunto">
-              <option value="Rotativo (16 Puntos)">Rotativo (16 Puntos)</option>
-              <option value="Punto 01 - Corporativo">Punto 01 - Corporativo</option>
-              <option value="Punto 02 - Gardenias">Punto 02 - Gardenias</option>
-              <option value="Punto 03 - Fuente Azul">Punto 03 - Fuente Azul</option>
-              <option value="Punto 04 - Único Coyoacán">Punto 04 - Único Coyoacán</option>
-              <option value="Punto 05 - Residencial SEI">Punto 05 - Residencial SEI</option>
-              <option value="Punto 06 - Bosque Real">Punto 06 - Bosque Real</option>
-              <option value="Punto 07 - Hacienda el Ciervo">Punto 07 - Hacienda el Ciervo</option>
-              <option value="Punto 08 - Residencial Isola">Punto 08 - Residencial Isola</option>
-            </select>
-          </div>
-
-          <button type="submit" id="btnGuardarEmpleado" class="btn btn-success btn-full" disabled>
-            Guardar Empleado (0/3 tomas)
-          </button>
-        </form>
-      </div>
-    </section>
-
-    <section id="tab-historial" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <h2>Personal Registrado (<span id="countEmpleados">0</span>)</h2>
-        </div>
-        <div id="listaEmpleados" class="list-container"></div>
+    <section class="card">
+      <div class="meta-bar">
+        <div id="liveClock" class="clock">00:00:00</div>
+        <div id="gpsStatus" class="gps-badge">GPS: Buscando...</div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h2>Historial de Asistencias (<span id="countAsistencias">0</span>)</h2>
-          <button type="button" id="btnExportarCsv" class="btn btn-small btn-secondary">Exportar CSV</button>
+      <div class="movement-toggle">
+        <button type="button" class="move-btn active" data-tipo="ENTRADA">ENTRADA</button>
+        <button type="button" class="move-btn" data-tipo="SALIDA">SALIDA</button>
+      </div>
+
+      <div class="field-row">
+        <label for="checadorPunto">Punto de servicio</label>
+        <select id="checadorPunto">
+          <option value="Punto 01 - Corporativo">Punto 01 - Corporativo</option>
+          <option value="Punto 02 - Gardenias">Punto 02 - Gardenias</option>
+          <option value="Punto 03 - Fuente Azul">Punto 03 - Fuente Azul</option>
+          <option value="Punto 04 - Único Coyoacán">Punto 04 - Único Coyoacán</option>
+          <option value="Punto 05 - Residencial SEI">Punto 05 - Residencial SEI</option>
+          <option value="Punto 06 - Bosque Real">Punto 06 - Bosque Real</option>
+          <option value="Punto 07 - Hacienda el Ciervo">Punto 07 - Hacienda el Ciervo</option>
+          <option value="Punto 08 - Residencial Isola">Punto 08 - Residencial Isola</option>
+          <option value="Punto 09">Punto 09</option>
+          <option value="Punto 10">Punto 10</option>
+          <option value="Punto 11">Punto 11</option>
+          <option value="Punto 12">Punto 12</option>
+          <option value="Punto 13">Punto 13</option>
+          <option value="Punto 14">Punto 14</option>
+          <option value="Punto 15">Punto 15</option>
+          <option value="Punto 16">Punto 16</option>
+        </select>
+      </div>
+
+      <div class="camera-stage" id="checadorStage">
+        <video id="videoChecador" autoplay muted playsinline></video>
+        <svg class="silhouette-overlay" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <mask id="maskChecador">
+              <rect width="300" height="400" fill="white" />
+              <path d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" fill="black" />
+            </mask>
+          </defs>
+          <rect width="300" height="400" fill="rgba(9, 9, 13, 0.74)" mask="url(#maskChecador)" />
+          <path class="silhouette-outline" d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" />
+          <ellipse class="face-guide" cx="126" cy="148" rx="14" ry="7" />
+          <ellipse class="face-guide" cx="174" cy="148" rx="14" ry="7" />
+          <path class="face-guide" d="M 150 142 L 150 184 M 142 184 Q 150 190 158 184" />
+          <path class="face-guide" d="M 132 212 Q 150 222 168 212" />
+        </svg>
+
+        <div class="hud-top">
+          <span id="checadorHint" class="hud-pill">Coloca tu rostro dentro de la silueta</span>
         </div>
-        <div id="listaAsistencias" class="list-container"></div>
+
+        <div id="scanBanner" class="scan-banner hidden">
+          <strong id="bannerTitle">Asistencia Registrada</strong>
+          <span id="bannerSub"></span>
+        </div>
+      </div>
+
+      <div id="lastCheckBox" class="last-check">
+        <strong>Último registro:</strong> Sin checadas en esta sesión.
       </div>
     </section>
   </main>
-
-  <canvas id="captureCanvas" class="hidden"></canvas>
-  <div id="toast" class="toast hidden"></div>
 </body>
 </html>

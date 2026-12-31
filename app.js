@@ -20,10 +20,17 @@ const bannerSub = document.getElementById("bannerSub");
 const lastCheckBox = document.getElementById("lastCheckBox");
 
 document.addEventListener("DOMContentLoaded", () => {
+  registerServiceWorker();
   startClock();
   initGps();
   bootChecador();
 });
+
+function registerServiceWorker() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+}
 
 function startClock() {
   const update = () => {

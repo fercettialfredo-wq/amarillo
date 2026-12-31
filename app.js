@@ -1,4 +1,4 @@
-const LOGIC_APP_URL = "https://prod-13.mexicocentral.logic.azure.com:443/workflows/b9c72600a3b64e03b0e34f8ee930ca61/triggers/manual/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=lrTvcgAaPbt0_JSfG_A5ZnASOJP7tc3erTd0BRm4Iow";
+const PROXY_URL = "https://proxybiometrico.azurewebsites.net/api/asistencia-proxy";
 const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 const STORAGE_EMPLOYEES = "ravens_access_employees_v3";
 const STORAGE_LOGS = "ravens_access_logs_v3";
@@ -125,17 +125,17 @@ async function loadModels() {
 }
 
 async function syncEmployeesFromServer() {
-  if (!LOGIC_APP_URL || LOGIC_APP_URL.includes("PEGA_AQUI")) return;
+  if (!navigator.onLine) return;
   try {
-    const res = await fetch(LOGIC_APP_URL, {
+    const res = await fetch(PROXY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ accion: "GET_PERSONAL" })
     });
     if (!res.ok) return;
 
-    const rawList = await res.json();
-    if (!Array.isArray(rawList)) return;
+    const json = await res.json();
+    const rawList = Array.isArray(json.data) ? json.data : [];
 
     const parsed = rawList
       .map((item) => {
@@ -157,7 +157,7 @@ async function syncEmployeesFromServer() {
 
     localStorage.setItem(STORAGE_EMPLOYEES, JSON.stringify(parsed));
   } catch {
-    // Si no hay internet, sigue usando el caché local sin interrumpir
+    // Si falla la red, sigue operando con el caché local
   }
 }
 
@@ -264,16 +264,16 @@ async function registerAttendance(employee) {
 }
 
 async function sendAttendanceToServer(record) {
-  if (!LOGIC_APP_URL || LOGIC_APP_URL.includes("PEGA_AQUI") || !navigator.onLine) {
-    return false;
-  }
+  if (!navigator.onLine) return false;
   try {
-    const res = await fetch(LOGIC_APP_URL, {
+    const res = await fetch(PROXY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(record)
     });
-    return res.ok;
+    if (!res.ok) return false;
+    const json = await res.json();
+    return Boolean(json.success);
   } catch {
     return false;
   }

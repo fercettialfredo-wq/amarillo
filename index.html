@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css?v=5">
   <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
-  <script defer src="./app.js?v=3"></script>
+  <script defer src="./app.js?v=5"></script>
 </head>
 <body>
   <header class="topbar">
@@ -17,10 +17,9 @@
       <div class="brand-badge">RA</div>
       <div class="brand-text">
         <h1>Ravens Access</h1>
-        <span>Checador de Guardia</span>
+        <span>Control de Asistencia</span>
       </div>
     </div>
-    <div id="modelStatus" class="status-pill">Cargando IA...</div>
   </header>
 
   <main class="container">
@@ -28,33 +27,6 @@
       <div class="meta-bar">
         <div id="liveClock" class="clock">00:00:00</div>
         <div id="gpsStatus" class="gps-badge">GPS: Buscando...</div>
-      </div>
-
-      <div class="movement-toggle">
-        <button type="button" class="move-btn active" data-tipo="ENTRADA">ENTRADA</button>
-        <button type="button" class="move-btn" data-tipo="SALIDA">SALIDA</button>
-      </div>
-
-      <div class="field-row">
-        <label for="checadorPunto">Punto de servicio</label>
-        <select id="checadorPunto">
-          <option value="Punto 01 - Corporativo">Punto 01 - Corporativo</option>
-          <option value="Punto 02 - Gardenias">Punto 02 - Gardenias</option>
-          <option value="Punto 03 - Fuente Azul">Punto 03 - Fuente Azul</option>
-          <option value="Punto 04 - Único Coyoacán">Punto 04 - Único Coyoacán</option>
-          <option value="Punto 05 - Residencial SEI">Punto 05 - Residencial SEI</option>
-          <option value="Punto 06 - Bosque Real">Punto 06 - Bosque Real</option>
-          <option value="Punto 07 - Hacienda el Ciervo">Punto 07 - Hacienda el Ciervo</option>
-          <option value="Punto 08 - Residencial Isola">Punto 08 - Residencial Isola</option>
-          <option value="Punto 09">Punto 09</option>
-          <option value="Punto 10">Punto 10</option>
-          <option value="Punto 11">Punto 11</option>
-          <option value="Punto 12">Punto 12</option>
-          <option value="Punto 13">Punto 13</option>
-          <option value="Punto 14">Punto 14</option>
-          <option value="Punto 15">Punto 15</option>
-          <option value="Punto 16">Punto 16</option>
-        </select>
       </div>
 
       <div class="camera-stage" id="checadorStage">
@@ -75,7 +47,7 @@
         </svg>
 
         <div class="hud-top">
-          <span id="checadorHint" class="hud-pill">Coloca tu rostro dentro de la silueta</span>
+          <span id="checadorHint" class="hud-pill">Iniciando cámara...</span>
         </div>
 
         <div id="scanBanner" class="scan-banner hidden">

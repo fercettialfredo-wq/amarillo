@@ -1,13 +1,13 @@
-const CACHE_NAME = "ravens-access-pwa-v4";
+const CACHE_NAME = "ravens-access-pwa-v5";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css?v=6",
-  "./app.js?v=6",
+  "./app.js?v=8",
   "./manifest.json",
   "./logo.png",
-  "./logo_256.png",
-  "./logo_512.png"
+  "./icon-192%20(1).png",
+  "./icon-512%20(1).png"
 ];
 
 self.addEventListener("install", (event) => {

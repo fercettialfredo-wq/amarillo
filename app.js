@@ -1,4 +1,4 @@
-const LOGIC_APP_URL = "PEGA_AQUI_TU_URL_DE_RAVENS_LOG_ASYNC";
+const LOGIC_APP_URL = "https://prod-13.mexicocentral.logic.azure.com:443/workflows/b9c72600a3b64e03b0e34f8ee930ca61/triggers/manual/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=lrTvcgAaPbt0_JSfG_A5ZnASOJP7tc3erTd0BRm4Iow";
 const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 const STORAGE_EMPLOYEES = "ravens_access_employees_v3";
 const STORAGE_LOGS = "ravens_access_logs_v3";

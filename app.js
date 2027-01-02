@@ -3,6 +3,7 @@ const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 const COOLDOWN_MS = 60000;
 const OVERLAY_DURATION_MS = 4000;
 const MATCH_THRESHOLD = 0.52;
+const UPDATE_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 
 const GEOCERCAS = [
   { nombre: "Punto 01 - Corporativo", lat: 19.3573, lng: -99.1621, radio: 120 },
@@ -36,10 +37,13 @@ let faceMatcher = null;
 let personalMap = new Map();
 let currentCoords = { lat: 0, lng: 0, puntoServicio: "Sin GPS" };
 let isPaused = false;
+let isSyncing = false;
 let lastScanByNss = new Map();
+let swRegistration = null;
+let isReloadingForUpdate = false;
 
 window.addEventListener("DOMContentLoaded", async () => {
-  registerServiceWorker();
+  setupAutoUpdate();
   startClock();
   updateNetworkUI();
   renderHistory();
@@ -47,9 +51,17 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   window.addEventListener("online", () => {
     updateNetworkUI();
+    checkForAppUpdate();
     syncOfflineQueue();
+    refreshPersonalFromServer();
   });
   window.addEventListener("offline", updateNetworkUI);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && navigator.onLine) {
+      checkForAppUpdate();
+      syncOfflineQueue();
+    }
+  });
 
   startGPS();
   await startCamera();
@@ -59,9 +71,39 @@ window.addEventListener("DOMContentLoaded", async () => {
   startScanLoop();
 });
 
-function registerServiceWorker() {
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+function setupAutoUpdate() {
+  if (!("serviceWorker" in navigator)) return;
+
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (isReloadingForUpdate) return;
+    isReloadingForUpdate = true;
+    window.location.reload();
+  });
+
+  navigator.serviceWorker
+    .register("sw.js", { updateViaCache: "none" })
+    .then((reg) => {
+      swRegistration = reg;
+      if (reg.waiting) {
+        reg.waiting.postMessage({ type: "SKIP_WAITING" });
+      }
+      reg.addEventListener("updatefound", () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener("statechange", () => {
+          if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+            newWorker.postMessage({ type: "SKIP_WAITING" });
+          }
+        });
+      });
+      setInterval(checkForAppUpdate, UPDATE_CHECK_INTERVAL_MS);
+    })
+    .catch(() => {});
+}
+
+function checkForAppUpdate() {
+  if (swRegistration && navigator.onLine) {
+    swRegistration.update().catch(() => {});
   }
 }
 
@@ -136,32 +178,53 @@ async function startCamera() {
 }
 
 async function loadModels() {
-  await Promise.all([
-    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-  ]);
+  try {
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+    ]);
+  } catch {
+    scanBanner.textContent = "Conéctate una vez para descargar modelos";
+  }
 }
 
 async function loadPersonal() {
-  let list = [];
+  const cached = localStorage.getItem(STORAGE_PERSONAL);
+  if (cached) {
+    try {
+      applyPersonalList(JSON.parse(cached));
+    } catch {}
+  }
+
+  if (navigator.onLine) {
+    await refreshPersonalFromServer();
+  }
+}
+
+async function refreshPersonalFromServer() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(PROXY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accion: "GET_PERSONAL" })
+      body: JSON.stringify({ accion: "GET_PERSONAL" }),
+      signal: controller.signal
     });
     const json = await res.json();
     const raw = Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
     if (raw.length > 0) {
-      list = raw;
-      localStorage.setItem(STORAGE_PERSONAL, JSON.stringify(list));
+      localStorage.setItem(STORAGE_PERSONAL, JSON.stringify(raw));
+      applyPersonalList(raw);
     }
   } catch {
-    const cached = localStorage.getItem(STORAGE_PERSONAL);
-    if (cached) list = JSON.parse(cached);
+  } finally {
+    clearTimeout(timer);
   }
+}
 
+function applyPersonalList(list) {
   const labeledDescriptors = [];
   personalMap.clear();
 
@@ -183,7 +246,7 @@ async function loadPersonal() {
   if (labeledDescriptors.length > 0) {
     faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, MATCH_THRESHOLD);
     personalCount.textContent = `${labeledDescriptors.length} guardias activos`;
-    scanBanner.textContent = "Coloca tu cara dentro del círculo";
+    if (!isPaused) scanBanner.textContent = "Coloca tu cara dentro del círculo";
   } else {
     personalCount.textContent = "0 guardias cargados";
     scanBanner.textContent = "Sin personal registrado";
@@ -306,16 +369,21 @@ function playSuccessBeep() {
 }
 
 async function sendToProxy(payload) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const res = await fetch(PROXY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: controller.signal
     });
     const json = await res.json();
     return res.ok && json.success;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -327,10 +395,11 @@ function enqueueOffline(payload) {
 }
 
 async function syncOfflineQueue() {
-  if (!navigator.onLine) return;
+  if (!navigator.onLine || isSyncing) return;
   const queue = JSON.parse(localStorage.getItem(STORAGE_QUEUE) || "[]");
   if (queue.length === 0) return;
 
+  isSyncing = true;
   const remaining = [];
   for (const item of queue) {
     const ok = await sendToProxy(item);
@@ -342,6 +411,7 @@ async function syncOfflineQueue() {
   if (remaining.length === 0) {
     markAllHistorySynced();
   }
+  isSyncing = false;
 }
 
 function updatePendingBadge() {

@@ -56,7 +56,8 @@
     }
     .field { display: flex; flex-direction: column; gap: 6px; }
     .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
-    .field input {
+    .field input,
+    .field select {
       background: #0d0d14;
       border: 1px solid var(--border);
       color: var(--text);
@@ -66,7 +67,8 @@
       font-size: 0.92rem;
       outline: none;
     }
-    .field input:focus { border-color: var(--wine-bright); }
+    .field input:focus,
+    .field select:focus { border-color: var(--wine-bright); }
     .camera-box {
       position: relative;
       width: 100%;
@@ -161,6 +163,22 @@
       <input id="nss" type="text" inputmode="numeric" maxlength="11" placeholder="Ej. 12345678901" autocomplete="off">
     </div>
 
+    <div class="field">
+      <label for="puntoServicio">Punto de servicio asignado</label>
+      <select id="puntoServicio">
+        <option value="">Selecciona un servicio...</option>
+        <option value="Punto 01 - Corporativo">Punto 01 - Corporativo</option>
+        <option value="Punto 02 - Gardenias">Punto 02 - Gardenias</option>
+        <option value="Punto 03 - Fuente Azul">Punto 03 - Fuente Azul</option>
+        <option value="Punto 04 - Único Coyoacán">Punto 04 - Único Coyoacán</option>
+        <option value="Punto 05 - Residencial SEI">Punto 05 - Residencial SEI</option>
+        <option value="Punto 06 - Bosque Real">Punto 06 - Bosque Real</option>
+        <option value="Punto 07 - Hacienda el Ciervo">Punto 07 - Hacienda el Ciervo</option>
+        <option value="Punto 08 - Residencial Isola">Punto 08 - Residencial Isola</option>
+        <option value="Cubre-descansos / Flotante">Cubre-descansos / Flotante</option>
+      </select>
+    </div>
+
     <div class="camera-box">
       <video id="video" autoplay muted playsinline></video>
       <div class="oval"></div>
@@ -186,6 +204,7 @@
     const video = document.getElementById("video");
     const nombreInput = document.getElementById("nombre");
     const nssInput = document.getElementById("nss");
+    const puntoServicioSelect = document.getElementById("puntoServicio");
     const statusEl = document.getElementById("status");
     const btnCapture = document.getElementById("btnCapture");
     const btnSave = document.getElementById("btnSave");
@@ -268,9 +287,10 @@
     btnSave.addEventListener("click", async () => {
       const nombre = nombreInput.value.trim();
       const nss = nssInput.value.trim();
+      const puntoServicio = puntoServicioSelect.value;
 
-      if (!nombre || !nss) {
-        setStatus("Captura el nombre completo y el NSS.", "err");
+      if (!nombre || !nss || !puntoServicio) {
+        setStatus("Captura nombre, NSS y punto de servicio.", "err");
         return;
       }
       if (descriptors.length < 3) {
@@ -291,6 +311,7 @@
             accion: "REGISTRAR_PERSONAL",
             nombre,
             nss,
+            puntoServicio,
             vectorFacial: JSON.stringify(avgVector)
           })
         });
@@ -315,6 +336,7 @@
       descriptors = [];
       nombreInput.value = "";
       nssInput.value = "";
+      puntoServicioSelect.value = "";
       pills.forEach((p) => p.classList.remove("done"));
       btnCapture.textContent = "Capturar toma 1 de 3";
       btnCapture.disabled = !modelsReady;

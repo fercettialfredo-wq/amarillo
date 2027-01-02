@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Alta Biométrica | Ravens Access</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
   <style>
     :root {
@@ -18,7 +18,13 @@
       --muted: #9ca3af;
       --border: #272736;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
       font-family: 'Montserrat', sans-serif;
       background: var(--bg);
@@ -26,36 +32,49 @@
       min-height: 100vh;
       display: flex;
       justify-content: center;
-      padding: 20px 14px;
+      padding: 18px;
     }
+
     .container {
       width: 100%;
       max-width: 460px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 20px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 14px;
+      height: fit-content;
     }
+
     .header {
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .header p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .field {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
+      flex-direction: column;
+      gap: 6px;
     }
-    .header h1 { font-size: 1.05rem; font-weight: 700; }
-    .badge {
-      font-size: 0.72rem;
-      background: var(--wine);
-      padding: 4px 10px;
-      border-radius: 999px;
+
+    .field label {
+      font-size: 0.76rem;
       font-weight: 600;
+      color: var(--muted);
     }
-    .field { display: flex; flex-direction: column; gap: 6px; }
-    .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+
     .field input,
     .field select {
       background: #0d0d14;
@@ -64,85 +83,114 @@
       padding: 11px 12px;
       border-radius: 10px;
       font-family: inherit;
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       outline: none;
     }
+
     .field input:focus,
-    .field select:focus { border-color: var(--wine-bright); }
-    .camera-box {
+    .field select:focus {
+      border-color: var(--wine-bright);
+    }
+
+    .camera-wrap {
       position: relative;
       width: 100%;
-      aspect-ratio: 4 / 5;
+      aspect-ratio: 4 / 3;
       background: #000;
-      border-radius: 14px;
+      border-radius: 12px;
       overflow: hidden;
       border: 2px solid var(--border);
     }
+
     video {
       width: 100%;
       height: 100%;
       object-fit: cover;
       transform: scaleX(-1);
     }
-    .oval {
+
+    .face-guide {
       position: absolute;
       inset: 50% auto auto 50%;
       transform: translate(-50%, -50%);
-      width: 62%;
-      height: 68%;
-      border: 2px dashed rgba(255, 255, 255, 0.55);
+      width: 52%;
+      height: 76%;
+      border: 2px dashed rgba(255, 255, 255, 0.7);
       border-radius: 50%;
       pointer-events: none;
     }
-    .shots {
+
+    .steps {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
-    .shot-pill {
+
+    .step-pill {
       text-align: center;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
+      font-weight: 700;
       padding: 8px 6px;
       border-radius: 8px;
       background: #0d0d14;
       border: 1px solid var(--border);
       color: var(--muted);
-      font-weight: 600;
     }
-    .shot-pill.done {
+
+    .step-pill.done {
       background: rgba(22, 163, 74, 0.16);
       border-color: var(--green);
       color: #86efac;
     }
+
     .status {
-      font-size: 0.84rem;
       text-align: center;
+      font-size: 0.82rem;
       color: var(--muted);
       min-height: 20px;
     }
-    .status.ok { color: #86efac; }
-    .status.err { color: #fca5a5; }
+
+    .status.ok {
+      color: #86efac;
+      font-weight: 700;
+    }
+
+    .status.err {
+      color: #fca5a5;
+      font-weight: 700;
+    }
+
     .btn {
       width: 100%;
       padding: 13px;
       border: none;
       border-radius: 10px;
       font-family: inherit;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       font-weight: 700;
       cursor: pointer;
       color: #fff;
       background: var(--wine);
       transition: opacity 0.15s;
     }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn.save { background: var(--green); }
-    .btn.secondary {
+
+    .btn:hover:not(:disabled) {
+      opacity: 0.92;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn.green {
+      background: var(--green);
+    }
+
+    .btn.outline {
       background: transparent;
       border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 0.82rem;
-      padding: 9px;
+      color: var(--text);
     }
   </style>
 </head>
@@ -150,69 +198,82 @@
   <div class="container">
     <div class="header">
       <h1>Alta Biométrica</h1>
-      <span class="badge">Ravens Access</span>
+      <p>Ravens Access • Registro de personal</p>
     </div>
 
     <div class="field">
-      <label for="nombre">Nombre completo</label>
-      <input id="nombre" type="text" placeholder="Ej. Juan Pérez López" autocomplete="off">
+      <label for="nombreInput">Nombre completo</label>
+      <input id="nombreInput" type="text" placeholder="Ej. Juan Pérez López" autocomplete="off">
     </div>
 
     <div class="field">
-      <label for="nss">NSS (11 dígitos)</label>
-      <input id="nss" type="text" inputmode="numeric" maxlength="11" placeholder="Ej. 12345678901" autocomplete="off">
+      <label for="nssInput">NSS (Número de Seguro Social)</label>
+      <input id="nssInput" type="text" inputmode="numeric" placeholder="Ej. 12345678901" autocomplete="off">
     </div>
 
     <div class="field">
-      <label for="puntoServicio">Punto de servicio asignado</label>
-      <select id="puntoServicio">
+      <label for="servicioSelect">Servicio asignado</label>
+      <select id="servicioSelect">
         <option value="">Selecciona un servicio...</option>
-        <option value="Punto 01 - Corporativo">Punto 01 - Corporativo</option>
-        <option value="Punto 02 - Gardenias">Punto 02 - Gardenias</option>
-        <option value="Punto 03 - Fuente Azul">Punto 03 - Fuente Azul</option>
-        <option value="Punto 04 - Único Coyoacán">Punto 04 - Único Coyoacán</option>
-        <option value="Punto 05 - Residencial SEI">Punto 05 - Residencial SEI</option>
-        <option value="Punto 06 - Bosque Real">Punto 06 - Bosque Real</option>
-        <option value="Punto 07 - Hacienda el Ciervo">Punto 07 - Hacienda el Ciervo</option>
-        <option value="Punto 08 - Residencial Isola">Punto 08 - Residencial Isola</option>
-        <option value="Cubre-descansos / Flotante">Cubre-descansos / Flotante</option>
+        <option value="1 - Residencial Loma de Bosque">1 - Residencial Loma de Bosque</option>
+        <option value="2 - Residencial Gardenias">2 - Residencial Gardenias</option>
+        <option value="3 - Bodega Black">3 - Bodega Black</option>
+        <option value="6 - Condesa (Chilpancingo 39)">6 - Condesa (Chilpancingo 39)</option>
+        <option value="9 - Oficinas Polanco (Enrique Wallon)">9 - Oficinas Polanco (Enrique Wallon)</option>
+        <option value="11 - Fuente de Molinos 40">11 - Fuente de Molinos 40</option>
+        <option value="13 - Residencial San Isidro">13 - Residencial San Isidro</option>
+        <option value="Industria Textil 12 Ambulancias">Industria Textil 12 Ambulancias</option>
+        <option value="17 - Casa Chapultepec">17 - Casa Chapultepec</option>
+        <option value="21 - Corporativo Llevell Polanco">21 - Corporativo Llevell Polanco</option>
+        <option value="23 - Corporativo Insurgentes">23 - Corporativo Insurgentes</option>
+        <option value="27 - Residencial SEI">27 - Residencial SEI</option>
+        <option value="28 - Residencial Anáhuac">28 - Residencial Anáhuac</option>
+        <option value="29 - Isola Infinito">29 - Isola Infinito</option>
+        <option value="30 - La Cima Veracruz">30 - La Cima Veracruz</option>
+        <option value="Oficina Group Ravens">Oficina Group Ravens</option>
       </select>
     </div>
 
-    <div class="camera-box">
+    <div class="camera-wrap">
       <video id="video" autoplay muted playsinline></video>
-      <div class="oval"></div>
+      <div class="face-guide"></div>
     </div>
 
-    <div class="shots">
-      <div class="shot-pill" id="shot1">1. Frente</div>
-      <div class="shot-pill" id="shot2">2. Leve izq.</div>
-      <div class="shot-pill" id="shot3">3. Leve der.</div>
+    <div class="steps">
+      <div class="step-pill" id="step1">1. Frente</div>
+      <div class="step-pill" id="step2">2. Leve izq.</div>
+      <div class="step-pill" id="step3">3. Leve der.</div>
     </div>
 
-    <div class="status" id="status">Cargando modelos biométricos...</div>
+    <div class="status" id="statusMsg">Cargando modelos faciales...</div>
 
-    <button class="btn" id="btnCapture" disabled>Capturar toma 1 de 3</button>
-    <button class="btn save" id="btnSave" disabled>Guardar en SharePoint</button>
-    <button class="btn secondary" id="btnReset">Reiniciar tomas</button>
+    <button class="btn" id="btnCapture" disabled>Capturar toma 1 (Frente)</button>
+    <button class="btn green" id="btnSave" disabled>Guardar en SharePoint</button>
+    <button class="btn outline" id="btnReset">Reiniciar tomas</button>
   </div>
 
   <script>
     const PROXY_URL = "https://proxybiometrico-ftb9f3d8bsd2e6dy.mexicocentral-01.azurewebsites.net/api/proxybiometrico";
     const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 
+    const nombreInput = document.getElementById("nombreInput");
+    const nssInput = document.getElementById("nssInput");
+    const servicioSelect = document.getElementById("servicioSelect");
     const video = document.getElementById("video");
-    const nombreInput = document.getElementById("nombre");
-    const nssInput = document.getElementById("nss");
-    const puntoServicioSelect = document.getElementById("puntoServicio");
-    const statusEl = document.getElementById("status");
+    const statusMsg = document.getElementById("statusMsg");
     const btnCapture = document.getElementById("btnCapture");
     const btnSave = document.getElementById("btnSave");
     const btnReset = document.getElementById("btnReset");
-    const pills = [
-      document.getElementById("shot1"),
-      document.getElementById("shot2"),
-      document.getElementById("shot3")
+    const stepPills = [
+      document.getElementById("step1"),
+      document.getElementById("step2"),
+      document.getElementById("step3")
+    ];
+
+    const stepLabels = [
+      "Capturar toma 1 (Frente)",
+      "Capturar toma 2 (Leve izq.)",
+      "Capturar toma 3 (Leve der.)"
     ];
 
     let descriptors = [];
@@ -226,12 +287,12 @@
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 800 } },
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
           audio: false
         });
         video.srcObject = stream;
       } catch {
-        setStatus("Permite el acceso a la cámara para continuar.", "err");
+        setStatus("Permite el acceso a la cámara.", "err");
       }
     }
 
@@ -244,16 +305,16 @@
         ]);
         modelsReady = true;
         btnCapture.disabled = false;
-        setStatus("Listo. Toma 1: mira de frente a la cámara.");
+        setStatus("Listo. Coloca el rostro y captura las 3 tomas.", "");
       } catch {
-        setStatus("Error al cargar modelos de reconocimiento.", "err");
+        setStatus("Error al cargar modelos faciales.", "err");
       }
     }
 
     btnCapture.addEventListener("click", async () => {
       if (!modelsReady || descriptors.length >= 3) return;
       btnCapture.disabled = true;
-      setStatus("Analizando rostro...");
+      setStatus("Analizando rostro...", "");
 
       const detection = await faceapi
         .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
@@ -261,47 +322,55 @@
         .withFaceDescriptor();
 
       if (!detection) {
-        setStatus("No se detectó rostro. Acércate y mejora la luz.", "err");
+        setStatus("No se detectó el rostro. Intenta de nuevo.", "err");
         btnCapture.disabled = false;
         return;
       }
 
       descriptors.push(Array.from(detection.descriptor));
-      pills[descriptors.length - 1].classList.add("done");
+      stepPills[descriptors.length - 1].classList.add("done");
 
-      if (descriptors.length === 1) {
-        setStatus("Toma 1 lista. Gira ligeramente a la izquierda para la toma 2.", "ok");
-        btnCapture.textContent = "Capturar toma 2 de 3";
+      if (descriptors.length < 3) {
+        btnCapture.textContent = stepLabels[descriptors.length];
         btnCapture.disabled = false;
-      } else if (descriptors.length === 2) {
-        setStatus("Toma 2 lista. Gira ligeramente a la derecha para la toma 3.", "ok");
-        btnCapture.textContent = "Capturar toma 3 de 3";
-        btnCapture.disabled = false;
+        setStatus(`Toma ${descriptors.length} guardada.`, "ok");
       } else {
-        setStatus("3 tomas completas. Ya puedes guardar en SharePoint.", "ok");
         btnCapture.textContent = "Tomas completadas";
+        btnCapture.disabled = true;
         btnSave.disabled = false;
+        setStatus("3 tomas listas. Ya puedes guardar en SharePoint.", "ok");
       }
     });
 
     btnSave.addEventListener("click", async () => {
       const nombre = nombreInput.value.trim();
       const nss = nssInput.value.trim();
-      const puntoServicio = puntoServicioSelect.value;
+      const puntoServicio = servicioSelect.value;
 
-      if (!nombre || !nss || !puntoServicio) {
-        setStatus("Captura nombre, NSS y punto de servicio.", "err");
+      if (!nombre) {
+        setStatus("Escribe el nombre completo.", "err");
+        nombreInput.focus();
+        return;
+      }
+      if (!nss) {
+        setStatus("Escribe el NSS.", "err");
+        nssInput.focus();
+        return;
+      }
+      if (!puntoServicio) {
+        setStatus("Selecciona el servicio asignado.", "err");
+        servicioSelect.focus();
         return;
       }
       if (descriptors.length < 3) {
-        setStatus("Completa las 3 tomas faciales primero.", "err");
+        setStatus("Completa las 3 tomas faciales.", "err");
         return;
       }
 
-      btnSave.disabled = true;
-      setStatus("Enviando registro a SharePoint...");
-
       const avgVector = averageDescriptors(descriptors);
+
+      btnSave.disabled = true;
+      setStatus("Guardando en SharePoint...", "");
 
       try {
         const res = await fetch(PROXY_URL, {
@@ -317,45 +386,48 @@
         });
 
         const json = await res.json();
-        if (res.ok && json.success) {
-          setStatus(`Guardado correctamente: ${nombre}`, "ok");
-          resetForm(false);
-        } else {
-          setStatus(`Error: ${json.message || "No se pudo guardar."}`, "err");
-          btnSave.disabled = false;
+        if (!res.ok || !json.success) {
+          throw new Error(json.message || "Error al guardar");
         }
-      } catch {
+
+        setStatus("Guardado correctamente en SharePoint.", "ok");
+        nombreInput.value = "";
+        nssInput.value = "";
+        servicioSelect.value = "";
+        resetCaptures(false);
+      } catch (err) {
         setStatus("Error de conexión con el proxy.", "err");
         btnSave.disabled = false;
       }
     });
 
-    btnReset.addEventListener("click", () => resetForm(true));
+    btnReset.addEventListener("click", () => resetCaptures(true));
 
-    function resetForm(clearStatus) {
+    function resetCaptures(showMsg) {
       descriptors = [];
-      nombreInput.value = "";
-      nssInput.value = "";
-      puntoServicioSelect.value = "";
-      pills.forEach((p) => p.classList.remove("done"));
-      btnCapture.textContent = "Capturar toma 1 de 3";
+      stepPills.forEach((p) => p.classList.remove("done"));
+      btnCapture.textContent = stepLabels[0];
       btnCapture.disabled = !modelsReady;
       btnSave.disabled = true;
-      if (clearStatus) setStatus("Listo para un nuevo registro.");
+      if (showMsg) {
+        setStatus("Tomas reiniciadas.", "");
+      }
     }
 
     function averageDescriptors(list) {
-      const len = list[0].length;
-      const avg = new Array(len).fill(0);
+      const length = list[0].length;
+      const avg = new Array(length).fill(0);
       for (const vec of list) {
-        for (let i = 0; i < len; i++) avg[i] += vec[i];
+        for (let i = 0; i < length; i++) {
+          avg[i] += vec[i];
+        }
       }
       return avg.map((v) => Number((v / list.length).toFixed(6)));
     }
 
-    function setStatus(msg, type = "") {
-      statusEl.textContent = msg;
-      statusEl.className = "status" + (type ? ` ${type}` : "");
+    function setStatus(text, type) {
+      statusMsg.textContent = text;
+      statusMsg.className = "status" + (type ? ` ${type}` : "");
     }
   </script>
 </body>

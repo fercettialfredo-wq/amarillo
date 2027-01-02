@@ -1,373 +1,411 @@
 const PROXY_URL = "https://proxybiometrico-ftb9f3d8bsd2e6dy.mexicocentral-01.azurewebsites.net/api/proxybiometrico";
 const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
-const STORAGE_EMPLOYEES = "ravens_access_employees_v3";
-const STORAGE_LOGS = "ravens_access_logs_v3";
-const STORAGE_QUEUE = "ravens_access_pending_queue_v1";
-const MATCH_THRESHOLD = 0.5;
-const SCAN_COOLDOWN_MS = 10000;
-const DEFAULT_RADIUS_METERS = 150;
+const COOLDOWN_MS = 60000;
+const OVERLAY_DURATION_MS = 4000;
+const MATCH_THRESHOLD = 0.52;
 
 const GEOCERCAS = [
-  { nombre: "Punto 01 - Corporativo", lat: 19.432608, lng: -99.133209, radio: 150 },
-  { nombre: "Punto 02 - Gardenias", lat: 19.350000, lng: -99.200000, radio: 150 },
-  { nombre: "Punto 03 - Fuente Azul", lat: 19.360000, lng: -99.210000, radio: 150 },
-  { nombre: "Punto 04 - Único Coyoacán", lat: 19.346700, lng: -99.161700, radio: 150 },
-  { nombre: "Punto 05 - Residencial SEI", lat: 19.370000, lng: -99.220000, radio: 150 },
-  { nombre: "Punto 06 - Bosque Real", lat: 19.423000, lng: -99.293000, radio: 200 },
-  { nombre: "Punto 07 - Hacienda el Ciervo", lat: 19.399000, lng: -99.286000, radio: 150 },
-  { nombre: "Punto 08 - Residencial Isola", lat: 19.380000, lng: -99.230000, radio: 150 }
+  { nombre: "Punto 01 - Corporativo", lat: 19.3573, lng: -99.1621, radio: 120 },
+  { nombre: "Punto 02 - Gardenias", lat: 19.3420, lng: -99.1800, radio: 120 },
+  { nombre: "Punto 03 - Fuente Azul", lat: 19.3500, lng: -99.1700, radio: 120 },
+  { nombre: "Punto 04 - Único Coyoacán", lat: 19.3467, lng: -99.1617, radio: 120 },
+  { nombre: "Punto 05 - Residencial SEI", lat: 19.3600, lng: -99.1900, radio: 120 },
+  { nombre: "Punto 06 - Bosque Real", lat: 19.4200, lng: -99.2800, radio: 150 },
+  { nombre: "Punto 07 - Hacienda el Ciervo", lat: 19.4050, lng: -99.2750, radio: 150 },
+  { nombre: "Punto 08 - Residencial Isola", lat: 19.3700, lng: -99.2100, radio: 150 }
 ];
 
-let modelsReady = false;
-let mediaStream = null;
-let currentLocation = { lat: null, lng: null };
-let lastCheckTimestamps = {};
-let isSyncingQueue = false;
+const STORAGE_PERSONAL = "ravens_personal_cache_v1";
+const STORAGE_HISTORY = "ravens_history_v1";
+const STORAGE_QUEUE = "ravens_offline_queue_v1";
 
-const liveClockEl = document.getElementById("liveClock");
-const gpsStatusEl = document.getElementById("gpsStatus");
-const videoChecador = document.getElementById("videoChecador");
-const checadorStage = document.getElementById("checadorStage");
-const checadorHint = document.getElementById("checadorHint");
+const video = document.getElementById("video");
+const faceGuide = document.getElementById("faceGuide");
 const scanBanner = document.getElementById("scanBanner");
-const bannerTitle = document.getElementById("bannerTitle");
-const bannerSub = document.getElementById("bannerSub");
-const lastCheckBox = document.getElementById("lastCheckBox");
+const gpsStatus = document.getElementById("gpsStatus");
+const netDot = document.getElementById("netDot");
+const liveClock = document.getElementById("liveClock");
+const personalCount = document.getElementById("personalCount");
+const historyList = document.getElementById("historyList");
+const pendingBadge = document.getElementById("pendingBadge");
+const successOverlay = document.getElementById("successOverlay");
+const overlayName = document.getElementById("overlayName");
+const overlayMeta = document.getElementById("overlayMeta");
 
-document.addEventListener("DOMContentLoaded", () => {
+let faceMatcher = null;
+let personalMap = new Map();
+let currentCoords = { lat: 0, lng: 0, puntoServicio: "Sin GPS" };
+let isPaused = false;
+let lastScanByNss = new Map();
+
+window.addEventListener("DOMContentLoaded", async () => {
   registerServiceWorker();
   startClock();
-  initGps();
-  bootChecador();
+  updateNetworkUI();
+  renderHistory();
+  updatePendingBadge();
 
   window.addEventListener("online", () => {
-    syncEmployeesFromServer();
-    flushOfflineQueue();
+    updateNetworkUI();
+    syncOfflineQueue();
   });
+  window.addEventListener("offline", updateNetworkUI);
 
-  setInterval(flushOfflineQueue, 30000);
+  startGPS();
+  await startCamera();
+  await loadModels();
+  await loadPersonal();
+  syncOfflineQueue();
+  startScanLoop();
 });
 
 function registerServiceWorker() {
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 }
 
 function startClock() {
-  const update = () => {
-    liveClockEl.textContent = new Date().toLocaleTimeString("es-MX", {
-      hour12: false
+  const tick = () => {
+    liveClock.textContent = new Date().toLocaleTimeString("es-MX", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
     });
   };
-  update();
-  setInterval(update, 1000);
+  tick();
+  setInterval(tick, 1000);
 }
 
-function initGps() {
-  if (!("geolocation" in navigator)) {
-    gpsStatusEl.textContent = "GPS: No disponible";
+function updateNetworkUI() {
+  netDot.classList.toggle("offline", !navigator.onLine);
+}
+
+function startGPS() {
+  if (!navigator.geolocation) {
+    gpsStatus.textContent = "GPS no disponible";
     return;
   }
 
   navigator.geolocation.watchPosition(
     (pos) => {
-      currentLocation = {
-        lat: Number(pos.coords.latitude.toFixed(6)),
-        lng: Number(pos.coords.longitude.toFixed(6))
-      };
-      gpsStatusEl.textContent = `GPS: ${currentLocation.lat}, ${currentLocation.lng}`;
-      gpsStatusEl.classList.add("ok");
+      const lat = Number(pos.coords.latitude.toFixed(6));
+      const lng = Number(pos.coords.longitude.toFixed(6));
+      const punto = detectGeocerca(lat, lng);
+      currentCoords = { lat, lng, puntoServicio: punto };
+      gpsStatus.textContent = punto;
     },
     () => {
-      gpsStatusEl.textContent = "GPS: Sin permiso";
-      gpsStatusEl.classList.remove("ok");
+      gpsStatus.textContent = "Activa el GPS";
     },
-    { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
+    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
   );
 }
 
-async function bootChecador() {
-  await startCamera();
-  await Promise.all([loadModels(), syncEmployeesFromServer()]);
-  flushOfflineQueue();
-  setInterval(processFrame, 450);
+function detectGeocerca(lat, lng) {
+  for (const g of GEOCERCAS) {
+    if (distanceMeters(lat, lng, g.lat, g.lng) <= g.radio) {
+      return g.nombre;
+    }
+  }
+  return "Fuera de geocerca";
+}
+
+function distanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 async function startCamera() {
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: "user",
-        width: { ideal: 640 },
-        height: { ideal: 800 }
-      },
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 800 } },
       audio: false
     });
-    videoChecador.srcObject = mediaStream;
+    video.srcObject = stream;
+    scanBanner.textContent = "Cargando reconocimiento facial...";
   } catch {
-    checadorHint.textContent = "Permite el acceso a la cámara";
+    scanBanner.textContent = "Permite el acceso a la cámara";
   }
 }
 
 async function loadModels() {
-  try {
-    await Promise.all([
-      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-    ]);
-    modelsReady = true;
-    checadorHint.textContent = "Coloca tu rostro dentro de la silueta";
-  } catch {
-    checadorHint.textContent = "Error al iniciar reconocimiento";
-  }
+  await Promise.all([
+    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+  ]);
 }
 
-async function syncEmployeesFromServer() {
-  if (!navigator.onLine) return;
+async function loadPersonal() {
+  let list = [];
   try {
     const res = await fetch(PROXY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ accion: "GET_PERSONAL" })
     });
-    if (!res.ok) return;
-
     const json = await res.json();
-    const rawList = Array.isArray(json.data) ? json.data : [];
-
-    const parsed = rawList
-      .map((item) => {
-        let descriptor = null;
-        try {
-          descriptor = typeof item.vector === "string" ? JSON.parse(item.vector) : item.vector;
-        } catch {
-          descriptor = null;
-        }
-        if (!Array.isArray(descriptor) || descriptor.length === 0) return null;
-        return {
-          id: String(item.id || item.nss),
-          nombre: String(item.nombre || "").trim(),
-          nss: String(item.nss || "").trim(),
-          descriptor
-        };
-      })
-      .filter(Boolean);
-
-    localStorage.setItem(STORAGE_EMPLOYEES, JSON.stringify(parsed));
+    const raw = Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
+    if (raw.length > 0) {
+      list = raw;
+      localStorage.setItem(STORAGE_PERSONAL, JSON.stringify(list));
+    }
   } catch {
-    // Si falla la red, sigue operando con el caché local
+    const cached = localStorage.getItem(STORAGE_PERSONAL);
+    if (cached) list = JSON.parse(cached);
+  }
+
+  const labeledDescriptors = [];
+  personalMap.clear();
+
+  for (const item of list) {
+    const nombre = item.Nombre || item.nombre || item.Title;
+    const nss = String(item.NSS || item.nss || "").trim();
+    const vectorRaw = item.VectorFacial || item.vectorFacial;
+    if (!nombre || !nss || !vectorRaw) continue;
+
+    try {
+      const arr = typeof vectorRaw === "string" ? JSON.parse(vectorRaw) : vectorRaw;
+      if (Array.isArray(arr) && arr.length === 128) {
+        labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(nss, [new Float32Array(arr)]));
+        personalMap.set(nss, { nombre, nss });
+      }
+    } catch {}
+  }
+
+  if (labeledDescriptors.length > 0) {
+    faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, MATCH_THRESHOLD);
+    personalCount.textContent = `${labeledDescriptors.length} guardias activos`;
+    scanBanner.textContent = "Coloca tu cara dentro del círculo";
+  } else {
+    personalCount.textContent = "0 guardias cargados";
+    scanBanner.textContent = "Sin personal registrado";
   }
 }
 
-async function processFrame() {
-  if (!modelsReady || !mediaStream || videoChecador.readyState < 2) return;
+function startScanLoop() {
+  setInterval(async () => {
+    if (isPaused || !faceMatcher || video.readyState < 2) return;
 
-  const options = new faceapi.TinyFaceDetectorOptions({
-    inputSize: 224,
-    scoreThreshold: 0.5
-  });
+    const detection = await faceapi
+      .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+      .withFaceLandmarks()
+      .withFaceDescriptor();
 
-  const detection = await faceapi
-    .detectSingleFace(videoChecador, options)
-    .withFaceLandmarks()
-    .withFaceDescriptor();
-
-  if (!detection) {
-    checadorStage.classList.remove("face-detected");
-    checadorHint.textContent = "Coloca tu rostro dentro de la silueta";
-    return;
-  }
-
-  checadorStage.classList.add("face-detected");
-
-  const employees = getEmployees();
-  if (employees.length === 0) {
-    checadorHint.textContent = "Rostro detectado · Sin personal cargado";
-    return;
-  }
-
-  let bestMatch = null;
-  let lowestDistance = 1;
-
-  for (const emp of employees) {
-    const storedVector = new Float32Array(emp.descriptor);
-    const distance = faceapi.euclideanDistance(detection.descriptor, storedVector);
-    if (distance < lowestDistance) {
-      lowestDistance = distance;
-      bestMatch = emp;
-    }
-  }
-
-  if (bestMatch && lowestDistance <= MATCH_THRESHOLD) {
-    const now = Date.now();
-    const lastTime = lastCheckTimestamps[bestMatch.id] || 0;
-
-    if (now - lastTime < SCAN_COOLDOWN_MS) {
-      checadorHint.textContent = `Reconocido: ${bestMatch.nombre}`;
+    if (!detection) {
+      faceGuide.classList.remove("active");
+      scanBanner.textContent = "Coloca tu cara dentro del círculo";
       return;
     }
 
-    lastCheckTimestamps[bestMatch.id] = now;
-    await registerAttendance(bestMatch);
-  } else {
-    checadorHint.textContent = "Rostro no reconocido";
-  }
+    faceGuide.classList.add("active");
+    const match = faceMatcher.findBestMatch(detection.descriptor);
+
+    if (match.label === "unknown") {
+      scanBanner.textContent = "Rostro no reconocido";
+      return;
+    }
+
+    const now = Date.now();
+    const lastTime = lastScanByNss.get(match.label) || 0;
+    if (now - lastTime < COOLDOWN_MS) {
+      const person = personalMap.get(match.label);
+      scanBanner.textContent = `${person ? person.nombre : "Guardia"} ya registró hace un momento`;
+      return;
+    }
+
+    lastScanByNss.set(match.label, now);
+    const person = personalMap.get(match.label);
+    if (person) {
+      await handleAttendance(person);
+    }
+  }, 700);
 }
 
-async function registerAttendance(employee) {
-  const fechaIso = new Date().toISOString();
-  const horaLocal = new Date(fechaIso).toLocaleTimeString("es-MX", { hour12: false });
-  const lat = currentLocation.lat ?? 0;
-  const lng = currentLocation.lng ?? 0;
-  const puntoServicio = resolveGeofence(currentLocation.lat, currentLocation.lng);
+async function handleAttendance(person) {
+  isPaused = true;
+  const fechaHora = new Date().toISOString();
+  const horaLocal = new Date().toLocaleTimeString("es-MX", {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
 
-  const hashPayload = `${employee.nss}|${fechaIso}|${lat},${lng}|${puntoServicio}`;
-  const hashSHA256 = await generateSha256(hashPayload);
-
-  const record = {
+  const payloadBase = {
     accion: "REGISTRAR_ASISTENCIA",
-    nombre: employee.nombre,
-    nss: employee.nss,
-    fechaHora: fechaIso,
-    latitud: lat,
-    longitud: lng,
-    puntoServicio,
-    hashSHA256
+    nombre: person.nombre,
+    nss: person.nss,
+    puntoServicio: currentCoords.puntoServicio,
+    latitud: String(currentCoords.lat),
+    longitud: String(currentCoords.lng),
+    fechaHora
   };
 
-  const logs = getLogs();
-  logs.unshift(record);
-  localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs.slice(0, 100)));
+  const hashSHA256 = await sha256(
+    `${payloadBase.nss}|${payloadBase.fechaHora}|${payloadBase.latitud}|${payloadBase.longitud}|${payloadBase.puntoServicio}`
+  );
+  const payload = { ...payloadBase, hashSHA256 };
 
-  const sent = await sendAttendanceToServer(record);
-  if (!sent) {
-    enqueueOffline(record);
+  showSuccessOverlay(person.nombre, `${horaLocal} • ${currentCoords.puntoServicio}`);
+
+  let synced = false;
+  if (navigator.onLine) {
+    synced = await sendToProxy(payload);
   }
 
-  const syncLabel = sent ? "Sincronizado" : "Guardado offline (pendiente)";
-  checadorHint.textContent = "Asistencia registrada";
-  bannerTitle.textContent = employee.nombre;
-  bannerSub.textContent = `${horaLocal} · ${syncLabel}`;
-  scanBanner.classList.remove("hidden");
+  if (!synced) {
+    enqueueOffline(payload);
+  }
 
-  lastCheckBox.innerHTML = `
-    <strong>Último registro:</strong> ${escapeHtml(employee.nombre)} (${escapeHtml(employee.nss)})<br>
-    Hora: ${horaLocal} · ${syncLabel}<br>
-    Hash: ${hashSHA256.slice(0, 16)}...
-  `;
+  addHistoryEntry({
+    id: fechaHora + person.nss,
+    nombre: person.nombre,
+    hora: horaLocal,
+    puntoServicio: currentCoords.puntoServicio,
+    synced
+  });
 
   setTimeout(() => {
-    scanBanner.classList.add("hidden");
-  }, 4000);
+    successOverlay.hidden = true;
+    faceGuide.classList.remove("active");
+    scanBanner.textContent = "Coloca tu cara dentro del círculo";
+    isPaused = false;
+  }, OVERLAY_DURATION_MS);
 }
 
-async function sendAttendanceToServer(record) {
-  if (!navigator.onLine) return false;
+function showSuccessOverlay(nombre, meta) {
+  overlayName.textContent = nombre;
+  overlayMeta.textContent = meta;
+  successOverlay.hidden = false;
+  playSuccessBeep();
+  if (navigator.vibrate) navigator.vibrate([150, 60, 150]);
+}
+
+function playSuccessBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch {}
+}
+
+async function sendToProxy(payload) {
   try {
     const res = await fetch(PROXY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(record)
+      body: JSON.stringify(payload)
     });
-    if (!res.ok) return false;
     const json = await res.json();
-    return Boolean(json.success);
+    return res.ok && json.success;
   } catch {
     return false;
   }
 }
 
-function enqueueOffline(record) {
-  const queue = getQueue();
-  queue.push(record);
+function enqueueOffline(payload) {
+  const queue = JSON.parse(localStorage.getItem(STORAGE_QUEUE) || "[]");
+  queue.push(payload);
   localStorage.setItem(STORAGE_QUEUE, JSON.stringify(queue));
+  updatePendingBadge();
 }
 
-async function flushOfflineQueue() {
-  if (isSyncingQueue || !navigator.onLine) return;
-  const queue = getQueue();
+async function syncOfflineQueue() {
+  if (!navigator.onLine) return;
+  const queue = JSON.parse(localStorage.getItem(STORAGE_QUEUE) || "[]");
   if (queue.length === 0) return;
 
-  isSyncingQueue = true;
   const remaining = [];
-
   for (const item of queue) {
-    const ok = await sendAttendanceToServer(item);
+    const ok = await sendToProxy(item);
     if (!ok) remaining.push(item);
   }
 
   localStorage.setItem(STORAGE_QUEUE, JSON.stringify(remaining));
-  isSyncingQueue = false;
-}
-
-function resolveGeofence(lat, lng) {
-  if (lat === null || lng === null) return "Sin GPS";
-  let closestName = "Fuera de geocerca";
-  let minDistance = Infinity;
-
-  for (const site of GEOCERCAS) {
-    const dist = haversineMeters(lat, lng, site.lat, site.lng);
-    const radius = site.radio || DEFAULT_RADIUS_METERS;
-    if (dist <= radius && dist < minDistance) {
-      minDistance = dist;
-      closestName = site.nombre;
-    }
-  }
-  return closestName;
-}
-
-function haversineMeters(lat1, lon1, lat2, lon2) {
-  const R = 6371000;
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-async function generateSha256(text) {
-  if (window.crypto && window.crypto.subtle) {
-    const data = new TextEncoder().encode(text);
-    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-    return Array.from(new Uint8Array(hashBuffer))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-  }
-  return `LOCAL-${Date.now().toString(16)}`;
-}
-
-function getEmployees() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_EMPLOYEES)) || [];
-  } catch {
-    return [];
+  updatePendingBadge();
+  if (remaining.length === 0) {
+    markAllHistorySynced();
   }
 }
 
-function getLogs() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_LOGS)) || [];
-  } catch {
-    return [];
+function updatePendingBadge() {
+  const queue = JSON.parse(localStorage.getItem(STORAGE_QUEUE) || "[]");
+  if (queue.length > 0) {
+    pendingBadge.textContent = `${queue.length} pendientes`;
+    pendingBadge.hidden = false;
+  } else {
+    pendingBadge.hidden = true;
   }
 }
 
-function getQueue() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_QUEUE)) || [];
-  } catch {
-    return [];
+function addHistoryEntry(entry) {
+  const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || "[]");
+  list.unshift(entry);
+  localStorage.setItem(STORAGE_HISTORY, JSON.stringify(list.slice(0, 15)));
+  renderHistory();
+}
+
+function markAllHistorySynced() {
+  const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || "[]").map((item) => ({
+    ...item,
+    synced: true
+  }));
+  localStorage.setItem(STORAGE_HISTORY, JSON.stringify(list));
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || "[]");
+  if (list.length === 0) {
+    historyList.innerHTML = `<li class="empty">Sin registros en este dispositivo.</li>`;
+    return;
   }
+
+  historyList.innerHTML = list
+    .map(
+      (item) => `
+      <li class="history-item">
+        <div class="history-main">
+          <span class="history-name">${escapeHtml(item.nombre)}</span>
+          <span class="history-sub">${escapeHtml(item.hora)} • ${escapeHtml(item.puntoServicio)}</span>
+        </div>
+        <span class="history-status ${item.synced ? "ok" : "pending"}">
+          ${item.synced ? "Guardado" : "Pendiente"}
+        </span>
+      </li>`
+    )
+    .join("");
+}
+
+async function sha256(text) {
+  const data = new TextEncoder().encode(text);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 function escapeHtml(str) {
   return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }

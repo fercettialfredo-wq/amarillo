@@ -278,7 +278,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 1220px;
+      min-width: 1240px;
     }
 
     th, td {
@@ -334,6 +334,14 @@
       color: #93c5fd;
       font-weight: 700;
       margin-left: 3px;
+    }
+
+    .warn-tag {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #fcd34d;
+      margin-left: 4px;
     }
 
     .hash-btn {
@@ -680,6 +688,12 @@
       return shiftsByPerson;
     }
 
+    function isOutOfGeofence(ev) {
+      if (!ev) return false;
+      const p = normalizeText(ev.puntoServicio);
+      return p.includes("fuera de geocerca") || p.includes("sin gps");
+    }
+
     function parseShift(events) {
       const entrada = events[0];
       let inicioComida = null;
@@ -710,13 +724,32 @@
       const entradaDateKey = toLocalDateKey(entrada.date);
       const salidaNextDay = salida && toLocalDateKey(salida.date) !== entradaDateKey;
 
+      const fueraLabels = [];
+      let firstFueraEvent = null;
+
+      const checks = [
+        { label: "Entrada", ev: entrada },
+        { label: "Inicio comida", ev: inicioComida },
+        { label: "Fin comida", ev: finComida },
+        { label: "Salida", ev: salida }
+      ];
+
+      for (const c of checks) {
+        if (c.ev && isOutOfGeofence(c.ev)) {
+          fueraLabels.push(c.label);
+          if (!firstFueraEvent) firstFueraEvent = c.ev;
+        }
+      }
+
       return {
         entrada,
         inicioComida,
         finComida,
         minComida,
         salida,
-        salidaNextDay
+        salidaNextDay,
+        fueraLabels,
+        firstFueraEvent
       };
     }
 
@@ -737,11 +770,15 @@
 
         if (dayShiftEvents) {
           const parsed = parseShift(dayShiftEvents);
-          const puntoChecada = parsed.entrada.puntoServicio;
-          const lat = parsed.entrada.latitud;
-          const lng = parsed.entrada.longitud;
+          const fueraGeocerca = parsed.fueraLabels.length > 0;
+          const mapSource = parsed.firstFueraEvent || parsed.entrada;
+          const lat = mapSource.latitud;
+          const lng = mapSource.longitud;
           const coords = lat !== "" && lng !== "" ? `${lat}, ${lng}` : "";
-          const fueraGeocerca = normalizeText(puntoChecada).includes("fuera de geocerca");
+
+          const puntoChecada = fueraGeocerca
+            ? `${parsed.entrada.puntoServicio} (Fuera en: ${parsed.fueraLabels.join(", ")})`
+            : parsed.entrada.puntoServicio;
 
           return {
             fecha: selectedDate,
@@ -750,11 +787,16 @@
             nss,
             estado: "Presente",
             fueraGeocerca,
+            fueraLabels: parsed.fueraLabels,
             entrada: formatTime(parsed.entrada.date),
+            entradaFuera: isOutOfGeofence(parsed.entrada),
             inicioComida: parsed.inicioComida ? formatTime(parsed.inicioComida.date) : "-",
+            inicioComidaFuera: isOutOfGeofence(parsed.inicioComida),
             finComida: parsed.finComida ? formatTime(parsed.finComida.date) : "-",
+            finComidaFuera: isOutOfGeofence(parsed.finComida),
             minComida: parsed.minComida,
             salida: parsed.salida ? formatTime(parsed.salida.date) : "-",
+            salidaFuera: isOutOfGeofence(parsed.salida),
             salidaNextDay: Boolean(parsed.salidaNextDay),
             puntoChecada,
             hashSHA256: parsed.entrada.hashSHA256 || "",
@@ -769,11 +811,16 @@
           nss,
           estado: "Falta",
           fueraGeocerca: false,
+          fueraLabels: [],
           entrada: "-",
+          entradaFuera: false,
           inicioComida: "-",
+          inicioComidaFuera: false,
           finComida: "-",
+          finComidaFuera: false,
           minComida: "-",
           salida: "-",
+          salidaFuera: false,
           salidaNextDay: false,
           puntoChecada: "-",
           hashSHA256: "",
@@ -822,12 +869,14 @@
           let pillLabel = r.estado;
           if (r.fueraGeocerca) {
             pillClass = "fuera";
-            pillLabel = "Presente (Fuera)";
+            pillLabel = `Fuera (${r.fueraLabels.join(", ")})`;
           }
 
-          const salidaHtml = r.salidaNextDay
-            ? `${escapeHtml(r.salida)}<span class="next-day">(+1d)</span>`
-            : escapeHtml(r.salida);
+          const warn = `<span class="warn-tag" title="Fuera de geocerca">⚠</span>`;
+          const entradaHtml = `${escapeHtml(r.entrada)}${r.entradaFuera ? warn : ""}`;
+          const inicioComidaHtml = `${escapeHtml(r.inicioComida)}${r.inicioComidaFuera ? warn : ""}`;
+          const finComidaHtml = `${escapeHtml(r.finComida)}${r.finComidaFuera ? warn : ""}`;
+          const salidaHtml = `${escapeHtml(r.salida)}${r.salidaNextDay ? `<span class="next-day">(+1d)</span>` : ""}${r.salidaFuera ? warn : ""}`;
 
           const hashCell = r.hashSHA256
             ? `<button class="hash-btn" data-hash="${escapeHtml(r.hashSHA256)}" title="Clic para copiar: ${escapeHtml(r.hashSHA256)}">${escapeHtml(r.hashSHA256.slice(0, 12))}…</button>`
@@ -842,10 +891,10 @@
               <td>${escapeHtml(r.servicioAsignado)}</td>
               <td><strong>${escapeHtml(r.nombre)}</strong></td>
               <td>${escapeHtml(r.nss)}</td>
-              <td><span class="pill ${pillClass}">${pillLabel}</span></td>
-              <td>${escapeHtml(r.entrada)}</td>
-              <td>${escapeHtml(r.inicioComida)}</td>
-              <td>${escapeHtml(r.finComida)}</td>
+              <td><span class="pill ${pillClass}">${escapeHtml(pillLabel)}</span></td>
+              <td>${entradaHtml}</td>
+              <td>${inicioComidaHtml}</td>
+              <td>${finComidaHtml}</td>
               <td>${escapeHtml(r.minComida)}</td>
               <td>${salidaHtml}</td>
               <td>${escapeHtml(r.puntoChecada)}</td>
@@ -877,7 +926,7 @@
 
       const lines = [headers.join(",")];
       for (const r of currentRows) {
-        const estadoCsv = r.fueraGeocerca ? "Presente (Fuera de geocerca)" : r.estado;
+        const estadoCsv = r.fueraGeocerca ? `Fuera de geocerca (${r.fueraLabels.join(" / ")})` : r.estado;
         const salidaCsv = r.salidaNextDay ? `${r.salida} (+1d)` : r.salida;
         lines.push(
           [

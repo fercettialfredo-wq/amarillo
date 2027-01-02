@@ -1,4 +1,4 @@
-const PROXY_URL = "https://proxybiometrico.azurewebsites.net/api/asistencia-proxy";
+const PROXY_URL = "https://proxybiometrico-ftb9f3d8bsd2e6dy.mexicocentral-01.azurewebsites.net/api/proxybiometrico";
 const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 const STORAGE_EMPLOYEES = "ravens_access_employees_v3";
 const STORAGE_LOGS = "ravens_access_logs_v3";

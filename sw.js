@@ -1,4 +1,4 @@
-const APP_CACHE = "ravens-app-v12";
+const APP_CACHE = "ravens-app-v13";
 const MODEL_CACHE = "ravens-models-v3";
 
 const APP_ASSETS = [

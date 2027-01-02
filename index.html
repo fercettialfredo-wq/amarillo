@@ -1,72 +1,58 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-MX">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#5a1a2e">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Asistencia Ravens Access">
-  <title>Asistencia Ravens Access</title>
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/png" href="./icon-192%20(1).png">
-  <link rel="apple-touch-icon" href="./icon-192%20(1).png">
+  <meta name="theme-color" content="#09090d">
+  <title>Asistencia | Ravens Access</title>
+  <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=6">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=10">
   <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
-  <script defer src="./app.js?v=8"></script>
+  <script defer src="app.js?v=10"></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <img src="./logo.png" alt="Ravens Access" class="brand-logo">
-      <div class="brand-text">
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot" id="netDot"></span>
         <h1>Ravens Access</h1>
-        <span>Control de Asistencia</span>
       </div>
-    </div>
-  </header>
+      <div class="gps-pill" id="gpsStatus">Buscando GPS...</div>
+    </header>
 
-  <main class="container">
-    <section class="card">
-      <div class="meta-bar">
-        <div id="liveClock" class="clock">00:00:00</div>
-        <div id="gpsStatus" class="gps-badge">GPS: Buscando...</div>
+    <main class="scanner-card">
+      <div class="camera-wrap">
+        <video id="video" autoplay muted playsinline></video>
+        <div class="face-guide" id="faceGuide"></div>
+        <div class="scan-banner" id="scanBanner">Iniciando cámara...</div>
       </div>
-
-      <div class="camera-stage" id="checadorStage">
-        <video id="videoChecador" autoplay muted playsinline></video>
-        <svg class="silhouette-overlay" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <mask id="maskChecador">
-              <rect width="300" height="400" fill="white" />
-              <path d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" fill="black" />
-            </mask>
-          </defs>
-          <rect width="300" height="400" fill="rgba(9, 9, 13, 0.74)" mask="url(#maskChecador)" />
-          <path class="silhouette-outline" d="M 150 62 C 110 62, 86 96, 86 144 C 86 152, 82 156, 82 168 C 82 180, 88 186, 91 190 C 96 224, 118 248, 130 255 L 130 278 C 112 288, 62 300, 42 332 L 34 400 L 266 400 L 258 332 C 238 300, 188 288, 170 278 L 170 255 C 182 248, 204 224, 209 190 C 212 186, 218 180, 218 168 C 218 156, 214 152, 214 144 C 214 96, 190 62, 150 62 Z" />
-          <ellipse class="face-guide" cx="126" cy="148" rx="14" ry="7" />
-          <ellipse class="face-guide" cx="174" cy="148" rx="14" ry="7" />
-          <path class="face-guide" d="M 150 142 L 150 184 M 142 184 Q 150 190 158 184" />
-          <path class="face-guide" d="M 132 212 Q 150 222 168 212" />
-        </svg>
-
-        <div class="hud-top">
-          <span id="checadorHint" class="hud-pill">Iniciando cámara...</span>
-        </div>
-
-        <div id="scanBanner" class="scan-banner hidden">
-          <strong id="bannerTitle">Asistencia Registrada</strong>
-          <span id="bannerSub"></span>
-        </div>
+      <div class="clock-bar">
+        <span id="liveClock">--:--:--</span>
+        <span id="personalCount">Cargando personal...</span>
       </div>
+    </main>
 
-      <div id="lastCheckBox" class="last-check">
-        <strong>Último registro:</strong> Sin checadas en esta sesión.
+    <section class="history-card">
+      <div class="history-header">
+        <h2>Registros recientes</h2>
+        <span class="sync-badge" id="pendingBadge" hidden>0 pendientes</span>
       </div>
+      <ul class="history-list" id="historyList">
+        <li class="empty">Sin registros en este dispositivo.</li>
+      </ul>
     </section>
-  </main>
+  </div>
+
+  <div class="success-overlay" id="successOverlay" hidden>
+    <div class="success-content">
+      <div class="check-circle">✓</div>
+      <div class="success-title">¡LISTO!</div>
+      <div class="success-subtitle">ASISTENCIA REGISTRADA</div>
+      <div class="success-name" id="overlayName">---</div>
+      <div class="success-meta" id="overlayMeta">---</div>
+    </div>
+  </div>
 </body>
 </html>

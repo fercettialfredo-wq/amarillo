@@ -6,22 +6,22 @@ const MATCH_THRESHOLD = 0.52;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 const GEOCERCAS = [
-  { nombre: "1 - Residencial Loma de Bosque", lat: 19.3926, lng: -99.2768, radio: 150 },
-  { nombre: "2 - Residencial Gardenias", lat: 19.3928, lng: -99.2765, radio: 150 },
-  { nombre: "3 - Bodega Black", lat: 19.4435, lng: -99.2125, radio: 150 },
-  { nombre: "6 - Condesa (Chilpancingo 39)", lat: 19.4085, lng: -99.1695, radio: 150 },
-  { nombre: "9 - Oficinas Polanco (Enrique Wallon)", lat: 19.4302, lng: -99.1818, radio: 150 },
-  { nombre: "11 - Fuente de Molinos 40", lat: 19.4235, lng: -99.2395, radio: 150 },
-  { nombre: "13 - Residencial San Isidro", lat: 19.4832, lng: -99.2138, radio: 150 },
-  { nombre: "Industria Textil 12 Ambulancias", lat: 19.4678, lng: -99.2362, radio: 150 },
-  { nombre: "17 - Casa Chapultepec", lat: 19.4106, lng: -99.1878, radio: 150 },
-  { nombre: "21 - Corporativo Llevell Polanco", lat: 19.4407, lng: -99.2008, radio: 150 },
-  { nombre: "23 - Corporativo Insurgentes", lat: 19.3736, lng: -99.1778, radio: 150 },
-  { nombre: "27 - Residencial SEI", lat: 19.3948, lng: -99.2862, radio: 180 },
-  { nombre: "28 - Residencial Anáhuac", lat: 19.4032, lng: -99.2665, radio: 180 },
-  { nombre: "29 - Isola Infinito", lat: 19.3592, lng: -99.2745, radio: 180 },
-  { nombre: "30 - La Cima Veracruz", lat: 19.3568, lng: -99.2985, radio: 180 },
-  { nombre: "Oficina Group Ravens", lat: 19.3812, lng: -99.1886, radio: 150 }
+  { nombre: "01 - Residencial Loma de Bosque", lat: 19.3926, lng: -99.2768, radio: 150 },
+  { nombre: "02 - Residencial Gardenias", lat: 19.3928, lng: -99.2765, radio: 150 },
+  { nombre: "03 - Bodega Black", lat: 19.4435, lng: -99.2125, radio: 150 },
+  { nombre: "04 - Condesa (Chilpancingo 39)", lat: 19.4085, lng: -99.1695, radio: 150 },
+  { nombre: "05 - Oficinas Polanco (Enrique Wallon)", lat: 19.4302, lng: -99.1818, radio: 150 },
+  { nombre: "06 - Fuente de Molinos 40", lat: 19.4235, lng: -99.2395, radio: 150 },
+  { nombre: "07 - Residencial San Isidro", lat: 19.4832, lng: -99.2138, radio: 150 },
+  { nombre: "08 - Industria Textil 12 Ambulancias", lat: 19.4678, lng: -99.2362, radio: 150 },
+  { nombre: "09 - Casa Chapultepec", lat: 19.4106, lng: -99.1878, radio: 150 },
+  { nombre: "10 - Corporativo Llevell Polanco", lat: 19.4407, lng: -99.2008, radio: 150 },
+  { nombre: "11 - Corporativo Insurgentes", lat: 19.3736, lng: -99.1778, radio: 150 },
+  { nombre: "12 - Residencial SEI", lat: 19.3948, lng: -99.2862, radio: 180 },
+  { nombre: "13 - Residencial Anáhuac", lat: 19.4032, lng: -99.2665, radio: 180 },
+  { nombre: "14 - Isola Infinito", lat: 19.3592, lng: -99.2745, radio: 180 },
+  { nombre: "15 - La Cima Veracruz", lat: 19.3568, lng: -99.2985, radio: 180 },
+  { nombre: "16 - Oficina Group Ravens", lat: 19.3812, lng: -99.1886, radio: 150 }
 ];
 
 const STORAGE_PERSONAL = "ravens_personal_cache_v1";

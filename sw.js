@@ -1,4 +1,4 @@
-const CACHE_NAME = "ravens-access-pwa-v5";
+const CACHE_NAME = "ravens-access-pwa-v6";
 const ASSETS = [
   "./",
   "./index.html",

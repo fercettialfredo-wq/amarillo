@@ -96,7 +96,7 @@
     }
 
     .container {
-      max-width: 1360px;
+      max-width: 1440px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -278,7 +278,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 1080px;
+      min-width: 1220px;
     }
 
     th, td {
@@ -334,6 +334,23 @@
       color: #93c5fd;
       font-weight: 700;
       margin-left: 3px;
+    }
+
+    .hash-btn {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+      background: #0d0d14;
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .hash-btn:hover {
+      border-color: var(--wine-bright);
+      color: #fff;
     }
 
     .map-link {
@@ -425,7 +442,7 @@
 
     <section class="table-card">
       <div class="table-header">
-        <h2>Detalle por guardia (soporta turnos 24x24 y comidas)</h2>
+        <h2>Detalle por guardia (soporta turnos 24x24, comidas y hash SHA-256)</h2>
         <span class="status-msg" id="statusMsg">Esperando acceso...</span>
       </div>
       <div class="table-wrap">
@@ -442,12 +459,13 @@
               <th>Min. comida</th>
               <th>Salida</th>
               <th>Punto checada</th>
+              <th>Hash SHA-256</th>
               <th>Ubicación</th>
             </tr>
           </thead>
           <tbody id="reportBody">
             <tr>
-              <td colspan="11" class="empty-row">Sin datos cargados.</td>
+              <td colspan="12" class="empty-row">Sin datos cargados.</td>
             </tr>
           </tbody>
         </table>
@@ -524,6 +542,21 @@
     filterStatus.addEventListener("change", renderReport);
     filterSearch.addEventListener("input", renderReport);
 
+    reportBody.addEventListener("click", async (e) => {
+      const btn = e.target.closest(".hash-btn");
+      if (!btn) return;
+      const fullHash = btn.dataset.hash;
+      if (!fullHash) return;
+      try {
+        await navigator.clipboard.writeText(fullHash);
+        const orig = btn.textContent;
+        btn.textContent = "Copiado ✓";
+        setTimeout(() => {
+          btn.textContent = orig;
+        }, 1200);
+      } catch {}
+    });
+
     async function loadData() {
       btnRefresh.disabled = true;
       statusMsg.textContent = "Consultando SharePoint...";
@@ -597,7 +630,8 @@
           date: dateObj,
           puntoServicio: (a.puntoServicio || a.PuntoServicio || "Sin punto").trim(),
           latitud: a.latitud ?? a.Latitud ?? "",
-          longitud: a.longitud ?? a.Longitud ?? ""
+          longitud: a.longitud ?? a.Longitud ?? "",
+          hashSHA256: String(a.hashSHA256 || a.HashSHA256 || "").trim()
         });
       }
 
@@ -723,6 +757,7 @@
             salida: parsed.salida ? formatTime(parsed.salida.date) : "-",
             salidaNextDay: Boolean(parsed.salidaNextDay),
             puntoChecada,
+            hashSHA256: parsed.entrada.hashSHA256 || "",
             coords
           };
         }
@@ -741,6 +776,7 @@
           salida: "-",
           salidaNextDay: false,
           puntoChecada: "-",
+          hashSHA256: "",
           coords: ""
         };
       });
@@ -776,7 +812,7 @@
       statFuera.textContent = fuera;
 
       if (filtered.length === 0) {
-        reportBody.innerHTML = `<tr><td colspan="11" class="empty-row">No hay registros para los filtros seleccionados.</td></tr>`;
+        reportBody.innerHTML = `<tr><td colspan="12" class="empty-row">No hay registros para los filtros seleccionados.</td></tr>`;
         return;
       }
 
@@ -792,6 +828,10 @@
           const salidaHtml = r.salidaNextDay
             ? `${escapeHtml(r.salida)}<span class="next-day">(+1d)</span>`
             : escapeHtml(r.salida);
+
+          const hashCell = r.hashSHA256
+            ? `<button class="hash-btn" data-hash="${escapeHtml(r.hashSHA256)}" title="Clic para copiar: ${escapeHtml(r.hashSHA256)}">${escapeHtml(r.hashSHA256.slice(0, 12))}…</button>`
+            : "-";
 
           const mapCell = r.coords
             ? `<a class="map-link" href="https://maps.google.com/?q=${encodeURIComponent(r.coords)}" target="_blank" rel="noopener">Ver mapa</a>`
@@ -809,6 +849,7 @@
               <td>${escapeHtml(r.minComida)}</td>
               <td>${salidaHtml}</td>
               <td>${escapeHtml(r.puntoChecada)}</td>
+              <td>${hashCell}</td>
               <td>${mapCell}</td>
             </tr>`;
         })
@@ -830,6 +871,7 @@
         "MinutosComida",
         "Salida",
         "PuntoChecada",
+        "HashSHA256",
         "Coordenadas"
       ];
 
@@ -850,6 +892,7 @@
             r.minComida,
             salidaCsv,
             r.puntoChecada,
+            r.hashSHA256 || "-",
             r.coords || "-"
           ]
             .map(csvEscape)

@@ -3,20 +3,29 @@ const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 const COOLDOWN_MS = 60000;
 const OVERLAY_DURATION_MS = 4000;
 const MATCH_THRESHOLD = 0.52;
-const UPDATE_CHECK_INTERVAL_MS = 10 * 60 * 1000;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 const GEOCERCAS = [
-  { nombre: "Punto 01 - Corporativo", lat: 19.3573, lng: -99.1621, radio: 120 },
-  { nombre: "Punto 02 - Gardenias", lat: 19.3420, lng: -99.1800, radio: 120 },
-  { nombre: "Punto 03 - Fuente Azul", lat: 19.3500, lng: -99.1700, radio: 120 },
-  { nombre: "Punto 04 - Único Coyoacán", lat: 19.3467, lng: -99.1617, radio: 120 },
-  { nombre: "Punto 05 - Residencial SEI", lat: 19.3600, lng: -99.1900, radio: 120 },
-  { nombre: "Punto 06 - Bosque Real", lat: 19.4200, lng: -99.2800, radio: 150 },
-  { nombre: "Punto 07 - Hacienda el Ciervo", lat: 19.4050, lng: -99.2750, radio: 150 },
-  { nombre: "Punto 08 - Residencial Isola", lat: 19.3700, lng: -99.2100, radio: 150 }
+  { nombre: "1 - Residencial Loma de Bosque", lat: 19.3926, lng: -99.2768, radio: 150 },
+  { nombre: "2 - Residencial Gardenias", lat: 19.3928, lng: -99.2765, radio: 150 },
+  { nombre: "3 - Bodega Black", lat: 19.4435, lng: -99.2125, radio: 150 },
+  { nombre: "6 - Condesa (Chilpancingo 39)", lat: 19.4085, lng: -99.1695, radio: 150 },
+  { nombre: "9 - Oficinas Polanco (Enrique Wallon)", lat: 19.4302, lng: -99.1818, radio: 150 },
+  { nombre: "11 - Fuente de Molinos 40", lat: 19.4235, lng: -99.2395, radio: 150 },
+  { nombre: "13 - Residencial San Isidro", lat: 19.4832, lng: -99.2138, radio: 150 },
+  { nombre: "Industria Textil 12 Ambulancias", lat: 19.4678, lng: -99.2362, radio: 150 },
+  { nombre: "17 - Casa Chapultepec", lat: 19.4106, lng: -99.1878, radio: 150 },
+  { nombre: "21 - Corporativo Llevell Polanco", lat: 19.4407, lng: -99.2008, radio: 150 },
+  { nombre: "23 - Corporativo Insurgentes", lat: 19.3736, lng: -99.1778, radio: 150 },
+  { nombre: "27 - Residencial SEI", lat: 19.3948, lng: -99.2862, radio: 180 },
+  { nombre: "28 - Residencial Anáhuac", lat: 19.4032, lng: -99.2665, radio: 180 },
+  { nombre: "29 - Isola Infinito", lat: 19.3592, lng: -99.2745, radio: 180 },
+  { nombre: "30 - La Cima Veracruz", lat: 19.3568, lng: -99.2985, radio: 180 },
+  { nombre: "Oficina Group Ravens", lat: 19.3812, lng: -99.1886, radio: 150 }
 ];
 
 const STORAGE_PERSONAL = "ravens_personal_cache_v1";
+const STORAGE_LAST_SYNC = "ravens_last_personal_sync_v1";
 const STORAGE_HISTORY = "ravens_history_v1";
 const STORAGE_QUEUE = "ravens_offline_queue_v1";
 
@@ -51,15 +60,20 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   window.addEventListener("online", () => {
     updateNetworkUI();
-    checkForAppUpdate();
     syncOfflineQueue();
-    refreshPersonalFromServer();
+    if (shouldRefreshDaily()) {
+      checkForAppUpdate();
+      refreshPersonalFromServer();
+    }
   });
   window.addEventListener("offline", updateNetworkUI);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && navigator.onLine) {
-      checkForAppUpdate();
       syncOfflineQueue();
+      if (shouldRefreshDaily()) {
+        checkForAppUpdate();
+        refreshPersonalFromServer();
+      }
     }
   });
 
@@ -69,7 +83,20 @@ window.addEventListener("DOMContentLoaded", async () => {
   await loadPersonal();
   syncOfflineQueue();
   startScanLoop();
+
+  setInterval(() => {
+    if (navigator.onLine) {
+      checkForAppUpdate();
+      refreshPersonalFromServer();
+      syncOfflineQueue();
+    }
+  }, ONE_DAY_MS);
 });
+
+function shouldRefreshDaily() {
+  const lastSync = Number(localStorage.getItem(STORAGE_LAST_SYNC) || "0");
+  return Date.now() - lastSync >= ONE_DAY_MS;
+}
 
 function setupAutoUpdate() {
   if (!("serviceWorker" in navigator)) return;
@@ -96,7 +123,6 @@ function setupAutoUpdate() {
           }
         });
       });
-      setInterval(checkForAppUpdate, UPDATE_CHECK_INTERVAL_MS);
     })
     .catch(() => {});
 }
@@ -145,12 +171,18 @@ function startGPS() {
 }
 
 function detectGeocerca(lat, lng) {
+  let closestName = "Fuera de geocerca";
+  let closestDist = Infinity;
+
   for (const g of GEOCERCAS) {
-    if (distanceMeters(lat, lng, g.lat, g.lng) <= g.radio) {
-      return g.nombre;
+    const dist = distanceMeters(lat, lng, g.lat, g.lng);
+    if (dist <= g.radio && dist < closestDist) {
+      closestDist = dist;
+      closestName = g.nombre;
     }
   }
-  return "Fuera de geocerca";
+
+  return closestName;
 }
 
 function distanceMeters(lat1, lon1, lat2, lon2) {
@@ -197,7 +229,7 @@ async function loadPersonal() {
     } catch {}
   }
 
-  if (navigator.onLine) {
+  if (navigator.onLine && (!cached || shouldRefreshDaily())) {
     await refreshPersonalFromServer();
   }
 }
@@ -216,6 +248,7 @@ async function refreshPersonalFromServer() {
     const raw = Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
     if (raw.length > 0) {
       localStorage.setItem(STORAGE_PERSONAL, JSON.stringify(raw));
+      localStorage.setItem(STORAGE_LAST_SYNC, String(Date.now()));
       applyPersonalList(raw);
     }
   } catch {
@@ -231,7 +264,7 @@ function applyPersonalList(list) {
   for (const item of list) {
     const nombre = item.Nombre || item.nombre || item.Title;
     const nss = String(item.NSS || item.nss || "").trim();
-    const vectorRaw = item.VectorFacial || item.vectorFacial;
+    const vectorRaw = item.VectorFacial || item.vectorFacial || item.vector;
     if (!nombre || !nss || !vectorRaw) continue;
 
     try {
@@ -305,8 +338,8 @@ async function handleAttendance(person) {
     nombre: person.nombre,
     nss: person.nss,
     puntoServicio: currentCoords.puntoServicio,
-    latitud: String(currentCoords.lat),
-    longitud: String(currentCoords.lng),
+    latitud: currentCoords.lat,
+    longitud: currentCoords.lng,
     fechaHora
   };
 

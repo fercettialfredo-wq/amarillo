@@ -166,8 +166,46 @@ function startGPS() {
     () => {
       gpsStatus.textContent = "Activa el GPS";
     },
-    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
   );
+}
+
+function getFreshCoords() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve(currentCoords);
+      return;
+    }
+
+    let settled = false;
+    const fallbackTimer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(currentCoords);
+      }
+    }, 4000);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(fallbackTimer);
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const punto = detectGeocerca(lat, lng);
+        currentCoords = { lat, lng, puntoServicio: punto };
+        gpsStatus.textContent = punto;
+        resolve(currentCoords);
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(fallbackTimer);
+        resolve(currentCoords);
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 4000 }
+    );
+  });
 }
 
 function detectGeocerca(lat, lng) {
@@ -327,6 +365,9 @@ function startScanLoop() {
 
 async function handleAttendance(person) {
   isPaused = true;
+  scanBanner.textContent = "Verificando ubicación GPS...";
+  const coords = await getFreshCoords();
+
   const fechaHora = new Date().toISOString();
   const horaLocal = new Date().toLocaleTimeString("es-MX", {
     hour: "2-digit",
@@ -337,9 +378,9 @@ async function handleAttendance(person) {
     accion: "REGISTRAR_ASISTENCIA",
     nombre: person.nombre,
     nss: person.nss,
-    puntoServicio: currentCoords.puntoServicio,
-    latitud: currentCoords.lat,
-    longitud: currentCoords.lng,
+    puntoServicio: coords.puntoServicio,
+    latitud: coords.lat,
+    longitud: coords.lng,
     fechaHora
   };
 
@@ -348,7 +389,7 @@ async function handleAttendance(person) {
   );
   const payload = { ...payloadBase, hashSHA256 };
 
-  showSuccessOverlay(person.nombre, `${horaLocal} • ${currentCoords.puntoServicio}`);
+  showSuccessOverlay(person.nombre, `${horaLocal} • ${coords.puntoServicio}`);
 
   let synced = false;
   if (navigator.onLine) {
@@ -363,7 +404,7 @@ async function handleAttendance(person) {
     id: fechaHora + person.nss,
     nombre: person.nombre,
     hora: horaLocal,
-    puntoServicio: currentCoords.puntoServicio,
+    puntoServicio: coords.puntoServicio,
     synced
   });
 

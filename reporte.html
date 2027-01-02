@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reporte de Asistencia RH | Ravens Access</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #09090d;
+      --card: #14141c;
+      --wine: #5a1a2e;
+      --wine-bright: #ab1628;
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #d97706;
+      --text: #f4f4f6;
+      --muted: #9ca3af;
+      --border: #272736;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px;
+    }
+
+    .pin-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .pin-screen[hidden] {
+      display: none;
+    }
+
+    .pin-card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .pin-card h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .pin-card p {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .pin-card input {
+      background: #0d0d14;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 1.1rem;
+      text-align: center;
+      letter-spacing: 6px;
+      outline: none;
+    }
+
+    .pin-card input:focus {
+      border-color: var(--wine-bright);
+    }
+
+    .pin-err {
+      font-size: 0.8rem;
+      color: #fca5a5;
+      min-height: 18px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-group h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--wine);
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: var(--wine);
+      transition: opacity 0.15s;
+    }
+
+    .btn:hover {
+      opacity: 0.9;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn.green {
+      background: var(--green);
+    }
+
+    .btn.outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .stat-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .stat-value {
+      font-size: 1.75rem;
+      font-weight: 800;
+    }
+
+    .stat-value.ok { color: #86efac; }
+    .stat-value.err { color: #fca5a5; }
+    .stat-value.warn { color: #fcd34d; }
+
+    .filters-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .field input,
+    .field select {
+      background: #0d0d14;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--wine-bright);
+    }
+
+    .table-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .table-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .table-header h2 {
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .status-msg {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.84rem;
+    }
+
+    th {
+      background: #0d0d14;
+      color: var(--muted);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      font-weight: 700;
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .pill {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .pill.presente {
+      background: rgba(22, 163, 74, 0.18);
+      color: #86efac;
+      border: 1px solid var(--green);
+    }
+
+    .pill.falta {
+      background: rgba(220, 38, 38, 0.18);
+      color: #fca5a5;
+      border: 1px solid var(--red);
+    }
+
+    .pill.fuera {
+      background: rgba(217, 119, 6, 0.18);
+      color: #fcd34d;
+      border: 1px solid var(--amber);
+    }
+
+    .map-link {
+      color: #93c5fd;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+
+    .map-link:hover {
+      text-decoration: underline;
+    }
+
+    .empty-row {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="pin-screen" id="pinScreen">
+    <div class="pin-card">
+      <h1>Acceso RH</h1>
+      <p>Ingresa el PIN para consultar reportes de asistencia.</p>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
+      <div class="pin-err" id="pinErr"></div>
+      <button class="btn" id="btnUnlock">Entrar</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <header class="topbar">
+      <div class="brand-group">
+        <h1>Reporte de Asistencia</h1>
+        <span class="badge">Ravens Access RH</span>
+      </div>
+      <div class="top-actions">
+        <button class="btn outline" id="btnRefresh">Actualizar datos</button>
+        <button class="btn green" id="btnCsv">Descargar CSV</button>
+      </div>
+    </header>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Plantilla filtrada</span>
+        <span class="stat-value" id="statTotal">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Presentes</span>
+        <span class="stat-value ok" id="statPresentes">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Faltas</span>
+        <span class="stat-value err" id="statFaltas">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Fuera de geocerca</span>
+        <span class="stat-value warn" id="statFuera">0</span>
+      </div>
+    </section>
+
+    <section class="filters-card">
+      <div class="field">
+        <label for="filterDate">Fecha</label>
+        <input id="filterDate" type="date">
+      </div>
+      <div class="field">
+        <label for="filterService">Servicio asignado</label>
+        <select id="filterService">
+          <option value="">Todos los servicios</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filterStatus">Estado</label>
+        <select id="filterStatus">
+          <option value="">Todos</option>
+          <option value="Presente">Solo Presentes</option>
+          <option value="Falta">Solo Faltas</option>
+          <option value="Fuera">Fuera de geocerca</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filterSearch">Buscar nombre o NSS</label>
+        <input id="filterSearch" type="text" placeholder="Ej. Juan Pérez o 1234...">
+      </div>
+    </section>
+
+    <section class="table-card">
+      <div class="table-header">
+        <h2>Detalle por guardia</h2>
+        <span class="status-msg" id="statusMsg">Esperando acceso...</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Servicio asignado</th>
+              <th>Nombre</th>
+              <th>NSS</th>
+              <th>Estado</th>
+              <th>Hora entrada</th>
+              <th>Punto checada</th>
+              <th>Ubicación</th>
+            </tr>
+          </thead>
+          <tbody id="reportBody">
+            <tr>
+              <td colspan="7" class="empty-row">Sin datos cargados.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PROXY_URL = "https://proxybiometrico-ftb9f3d8bsd2e6dy.mexicocentral-01.azurewebsites.net/api/proxybiometrico";
+    const RH_PIN = "2027";
+    const AUTH_KEY = "ravens_rh_auth_v1";
+
+    const pinScreen = document.getElementById("pinScreen");
+    const pinInput = document.getElementById("pinInput");
+    const pinErr = document.getElementById("pinErr");
+    const btnUnlock = document.getElementById("btnUnlock");
+
+    const filterDate = document.getElementById("filterDate");
+    const filterService = document.getElementById("filterService");
+    const filterStatus = document.getElementById("filterStatus");
+    const filterSearch = document.getElementById("filterSearch");
+    const btnRefresh = document.getElementById("btnRefresh");
+    const btnCsv = document.getElementById("btnCsv");
+
+    const statTotal = document.getElementById("statTotal");
+    const statPresentes = document.getElementById("statPresentes");
+    const statFaltas = document.getElementById("statFaltas");
+    const statFuera = document.getElementById("statFuera");
+    const statusMsg = document.getElementById("statusMsg");
+    const reportBody = document.getElementById("reportBody");
+
+    let personalList = [];
+    let asistenciasList = [];
+    let currentRows = [];
+
+    window.addEventListener("DOMContentLoaded", () => {
+      filterDate.value = toLocalDateKey(new Date());
+
+      if (sessionStorage.getItem(AUTH_KEY) === "1") {
+        pinScreen.hidden = true;
+        loadData();
+      } else {
+        pinInput.focus();
+      }
+    });
+
+    btnUnlock.addEventListener("click", unlock);
+    pinInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") unlock();
+    });
+
+    function unlock() {
+      if (pinInput.value.trim() === RH_PIN) {
+        sessionStorage.setItem(AUTH_KEY, "1");
+        pinScreen.hidden = true;
+        pinErr.textContent = "";
+        loadData();
+      } else {
+        pinErr.textContent = "PIN incorrecto.";
+        pinInput.value = "";
+        pinInput.focus();
+      }
+    }
+
+    btnRefresh.addEventListener("click", loadData);
+    btnCsv.addEventListener("click", downloadCsv);
+    filterDate.addEventListener("change", renderReport);
+    filterService.addEventListener("change", renderReport);
+    filterStatus.addEventListener("change", renderReport);
+    filterSearch.addEventListener("input", renderReport);
+
+    async function loadData() {
+      btnRefresh.disabled = true;
+      statusMsg.textContent = "Consultando SharePoint...";
+
+      try {
+        const [personalRes, asistenciasRes] = await Promise.all([
+          fetchAction("GET_PERSONAL"),
+          fetchAction("GET_ASISTENCIAS")
+        ]);
+
+        personalList = Array.isArray(personalRes) ? personalRes : [];
+        asistenciasList = Array.isArray(asistenciasRes) ? asistenciasRes : [];
+
+        populateServiceFilter();
+        renderReport();
+
+        const hora = new Date().toLocaleTimeString("es-MX", {
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+        statusMsg.textContent = `Actualizado a las ${hora}`;
+      } catch (err) {
+        statusMsg.textContent = "Error al consultar datos de SharePoint.";
+      } finally {
+        btnRefresh.disabled = false;
+      }
+    }
+
+    async function fetchAction(accion) {
+      const res = await fetch(PROXY_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion })
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || "Error en proxy");
+      if (Array.isArray(json.data)) return json.data;
+      if (Array.isArray(json)) return json;
+      return [];
+    }
+
+    function populateServiceFilter() {
+      const prev = filterService.value;
+      const services = new Set();
+
+      for (const p of personalList) {
+        const srv = (p.servicioAsignado || p.ServicioAsignado || "Sin servicio asignado").trim();
+        if (srv) services.add(srv);
+      }
+
+      const sorted = Array.from(services).sort((a, b) => a.localeCompare(b, "es"));
+      filterService.innerHTML = `<option value="">Todos los servicios</option>` +
+        sorted.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+
+      if (sorted.includes(prev)) {
+        filterService.value = prev;
+      }
+    }
+
+    function renderReport() {
+      const selectedDate = filterDate.value || toLocalDateKey(new Date());
+      const selectedService = filterService.value;
+      const selectedStatus = filterStatus.value;
+      const query = normalizeText(filterSearch.value);
+
+      const dayCheckins = new Map();
+      const sortedAsistencias = [...asistenciasList]
+        .filter((a) => a.fechaHora && toLocalDateKey(new Date(a.fechaHora)) === selectedDate)
+        .sort((a, b) => new Date(a.fechaHora) - new Date(b.fechaHora));
+
+      for (const a of sortedAsistencias) {
+        const key = normalizeText(a.nombre || a.Nombre || "");
+        if (!key) continue;
+        if (!dayCheckins.has(key)) {
+          dayCheckins.set(key, a);
+        }
+      }
+
+      const rows = personalList.map((p) => {
+        const nombre = (p.nombre || p.Nombre || "Sin nombre").trim();
+        const nss = String(p.nss || p.NSS || "-").trim();
+        const servicioAsignado = (p.servicioAsignado || p.ServicioAsignado || "Sin servicio asignado").trim();
+        const checkin = dayCheckins.get(normalizeText(nombre));
+
+        if (checkin) {
+          const puntoChecada = (checkin.puntoServicio || checkin.PuntoServicio || "Sin punto").trim();
+          const lat = checkin.latitud ?? checkin.Latitud ?? "";
+          const lng = checkin.longitud ?? checkin.Longitud ?? "";
+          const coords = lat !== "" && lng !== "" ? `${lat}, ${lng}` : "";
+          const fueraGeocerca = normalizeText(puntoChecada).includes("fuera de geocerca");
+
+          return {
+            fecha: selectedDate,
+            servicioAsignado,
+            nombre,
+            nss,
+            estado: "Presente",
+            fueraGeocerca,
+            horaEntrada: new Date(checkin.fechaHora).toLocaleTimeString("es-MX", {
+              hour: "2-digit",
+              minute: "2-digit"
+            }),
+            puntoChecada,
+            lat,
+            lng,
+            coords
+          };
+        }
+
+        return {
+          fecha: selectedDate,
+          servicioAsignado,
+          nombre,
+          nss,
+          estado: "Falta",
+          fueraGeocerca: false,
+          horaEntrada: "-",
+          puntoChecada: "-",
+          lat: "",
+          lng: "",
+          coords: ""
+        };
+      });
+
+      const filtered = rows
+        .filter((r) => {
+          if (selectedService && r.servicioAsignado !== selectedService) return false;
+          if (selectedStatus === "Presente" && r.estado !== "Presente") return false;
+          if (selectedStatus === "Falta" && r.estado !== "Falta") return false;
+          if (selectedStatus === "Fuera" && !r.fueraGeocerca) return false;
+          if (query) {
+            const haystack = `${normalizeText(r.nombre)} ${normalizeText(r.nss)} ${normalizeText(r.servicioAsignado)}`;
+            if (!haystack.includes(query)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          const srvCmp = a.servicioAsignado.localeCompare(b.servicioAsignado, "es");
+          if (srvCmp !== 0) return srvCmp;
+          return a.nombre.localeCompare(b.nombre, "es");
+        });
+
+      currentRows = filtered;
+
+      const total = filtered.length;
+      const presentes = filtered.filter((r) => r.estado === "Presente").length;
+      const faltas = total - presentes;
+      const fuera = filtered.filter((r) => r.fueraGeocerca).length;
+
+      statTotal.textContent = total;
+      statPresentes.textContent = presentes;
+      statFaltas.textContent = faltas;
+      statFuera.textContent = fuera;
+
+      if (filtered.length === 0) {
+        reportBody.innerHTML = `<tr><td colspan="7" class="empty-row">No hay registros para los filtros seleccionados.</td></tr>`;
+        return;
+      }
+
+      reportBody.innerHTML = filtered
+        .map((r) => {
+          let pillClass = r.estado === "Presente" ? "presente" : "falta";
+          let pillLabel = r.estado;
+          if (r.fueraGeocerca) {
+            pillClass = "fuera";
+            pillLabel = "Presente (Fuera)";
+          }
+
+          const mapCell = r.coords
+            ? `<a class="map-link" href="https://maps.google.com/?q=${encodeURIComponent(r.coords)}" target="_blank" rel="noopener">Ver mapa</a>`
+            : "-";
+
+          return `
+            <tr>
+              <td>${escapeHtml(r.servicioAsignado)}</td>
+              <td><strong>${escapeHtml(r.nombre)}</strong></td>
+              <td>${escapeHtml(r.nss)}</td>
+              <td><span class="pill ${pillClass}">${pillLabel}</span></td>
+              <td>${escapeHtml(r.horaEntrada)}</td>
+              <td>${escapeHtml(r.puntoChecada)}</td>
+              <td>${mapCell}</td>
+            </tr>`;
+        })
+        .join("");
+    }
+
+    function downloadCsv() {
+      if (currentRows.length === 0) return;
+
+      const headers = [
+        "Fecha",
+        "ServicioAsignado",
+        "Nombre",
+        "NSS",
+        "Estado",
+        "HoraEntrada",
+        "PuntoChecada",
+        "Coordenadas"
+      ];
+
+      const lines = [headers.join(",")];
+      for (const r of currentRows) {
+        const estadoCsv = r.fueraGeocerca ? "Presente (Fuera de geocerca)" : r.estado;
+        lines.push(
+          [
+            r.fecha,
+            r.servicioAsignado,
+            r.nombre,
+            r.nss,
+            estadoCsv,
+            r.horaEntrada,
+            r.puntoChecada,
+            r.coords || "-"
+          ]
+            .map(csvEscape)
+            .join(",")
+        );
+      }
+
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+        type: "text/csv;charset=utf-8;"
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `asistencia_ravens_${filterDate.value || "reporte"}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function csvEscape(val) {
+      const str = String(val ?? "");
+      if (/[",\r\n]/.test(str)) {
+        return `"${str.replaceAll('"', '""')}"`;
+      }
+      return str;
+    }
+
+    function toLocalDateKey(date) {
+      if (Number.isNaN(date.getTime())) return "";
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function normalizeText(str) {
+      return String(str || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+  </script>
+</body>
+</html>

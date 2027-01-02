@@ -1,13 +1,10 @@
-const CACHE_NAME = "ravens-access-pwa-v6";
+const CACHE_NAME = "ravens-access-pwa-v7";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=6",
-  "./app.js?v=8",
-  "./manifest.json",
-  "./logo.png",
-  "./icon-192%20(1).png",
-  "./icon-512%20(1).png"
+  "./style.css?v=10",
+  "./app.js?v=10",
+  "./manifest.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -20,11 +17,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -33,11 +26,6 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return (
-        cached ||
-        fetch(event.request).catch(() => caches.match("./index.html"))
-      );
-    })
+    fetch(event.request).catch(() => caches.match(event.request))
   );
 });
